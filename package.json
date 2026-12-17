@@ -1,0 +1,76 @@
+{
+  "name": "orbit-model-chat",
+  "displayName": "安眠曲",
+  "icon": "media/icon.png",
+  "description": "在月夜控制台管理自定义模型，在侧边栏流式对话、引用代码。支持兼容 OpenAI Chat Completions 的本地与远程服务。",
+  "version": "0.2.0",
+  "publisher": "local-tools",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "orbit",
+          "title": "安眠曲",
+          "icon": "media/moon.svg"
+        }
+      ]
+    },
+    "views": {
+      "orbit": [
+        {
+          "type": "webview",
+          "id": "orbit.chat",
+          "name": "模型对话"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "orbit.askSelection",
+        "title": "安眠曲: 引用选中代码提问"
+      },
+      {
+        "command": "orbit.open",
+        "title": "安眠曲: 打开对话"
+      },
+      {
+        "command": "orbit.dashboard",
+        "title": "安眠曲: 打开模型控制台",
+        "icon": "$(settings-gear)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "orbit.dashboard", "when": "view == orbit.chat", "group": "navigation" }
+      ],
+      "editor/context": [
+        {
+          "command": "orbit.askSelection",
+          "when": "editorHasSelection",
+          "group": "navigation@90"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "test": "npm run compile && node --test test/*.test.cjs",
+    "vscode:prepublish": "npm run compile",
+    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license --out 安眠曲-0.2.0.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "3.6.2",
+    "jsdom": "^26.1.0",
+    "typescript": "~5.9.3"
+  }
+}

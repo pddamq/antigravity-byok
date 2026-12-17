@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 240" preserveAspectRatio="xMidYMid slice">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#131735"/><stop offset=".45" stop-color="#464398"/><stop offset=".72" stop-color="#ba89e4"/><stop offset="1" stop-color="#1f204c"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#e3d5ff" stop-opacity=".95"/><stop offset=".34" stop-color="#bfadff" stop-opacity=".42"/><stop offset="1" stop-color="#858dff" stop-opacity="0"/></radialGradient>
+  <linearGradient id="water" x2="0" y2="1"><stop stop-color="#8571c8"/><stop offset="1" stop-color="#1c1b45"/></linearGradient>
+  <linearGradient id="shine"><stop stop-color="#d8c3ff" stop-opacity="0"/><stop offset=".5" stop-color="#ffe1e9"/><stop offset="1" stop-color="#d8c3ff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="haze"><stop stop-color="#15162f"/><stop offset=".25" stop-color="#191a38" stop-opacity=".96"/><stop offset=".66" stop-color="#1f1c4b" stop-opacity="0"/></linearGradient>
+  <linearGradient id="trail"><stop stop-color="#f4e6ff"/><stop offset="1" stop-color="#cccbff" stop-opacity="0"/></linearGradient>
+  <pattern id="dust" width="143" height="91" patternUnits="userSpaceOnUse" fill="#fff">
+   <circle cx="4" cy="4" r=".8"/><circle cx="91" cy="51" r=".9"/><circle cx="110" cy="12" r=".6"/><circle cx="58" cy="23" r=".6"/><circle cx="35" cy="60" r="1.1"/><circle cx="134" cy="67" r=".5"/><circle cx="79" cy="78" r=".45"/><circle cx="8" cy="34" r=".45"/><circle cx="62" cy="43" r=".45"/>
+  </pattern>
+  <path id="spark" d="M0-6Q.5-.5 5 0Q.5.5 0 6Q-.5.5-5 0Q-.5-.5 0-6" fill="#fff5eb"/>
+  <path id="pine" d="M0 0l-3 13 2-1-5 10 3-1-5 11 4-2-7 14 10-2v6h2v-6l10 2-7-14 4 2-5-11 3 1-5-10 2 1Z"/>
+  <g id="trees"><use href="#pine" transform="translate(0 10) scale(.8)"/><use href="#pine" x="11"/><use href="#pine" transform="translate(21 16) scale(.67)"/><use href="#pine" transform="translate(30 9) scale(.85)"/><use href="#pine" transform="translate(40 20) scale(.6)"/></g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h1000v240H0z"/>
+ <ellipse cx="754" cy="90" rx="244" ry="154" fill="url(#glow)"/>
+ <path fill="url(#dust)" opacity=".7" d="M0 0h1000v140H0z"/>
+ <g fill="none" stroke="#dfd9ff" opacity=".22" stroke-width=".8">
+  <ellipse cx="754" cy="78" rx="290" ry="32" transform="rotate(-17 754 78)"/>
+  <ellipse cx="754" cy="78" rx="353" ry="46" transform="rotate(-17 754 78)"/>
+ </g>
+ <path fill="url(#trail)" d="M540 76l120-54-117 54zM863 85l88-42-86 42z"/>
+ <use href="#spark" x="541" y="76"/><use href="#spark" x="895" y="46"/><use href="#spark" x="691" y="33"/><use href="#spark" x="627" y="109"/><use href="#spark" x="816" y="86"/>
+ <path fill="#fff6df" d="M764 39a38 38 0 1 0 29 53A35 35 0 0 1 764 39"/>
+ <path fill="#7061b3" d="M340 167L525 98l64 39 40-13 20 9 25-6 62 31 53-19 18 3 46-27 13 3 41-32 107 80v30H340z"/>
+ <path fill="#464183" d="M285 174l210-72 106 47 37-6 71 28 51 4 70-19 35-17 26 2 73-48 46 22v88H285Z"/>
+ <path fill="#31326c" d="M0 185l353-73 182 22 64 22 35 5 58 20h105l65-16 51-29 37-7 50-28v108H0z"/>
+ <path fill="url(#water)" d="M0 179h1000v61H0z"/>
+ <path fill="url(#shine)" opacity=".88" d="M646 179h210v2H646zm32 5h132v2H678zm20 5h122v1H698zm-8 6h98v1H690zm28 6h79v1.5H718zm-20 5h87v1H698zm30 8h61v1H728zm-17 8h70v1H711z"/>
+ <g fill="#222451"><path d="M0 109l415-17 190 79 94 17-131 5v48H0zM787 193l82-20 131-45v84z"/>
+  <use href="#trees" transform="translate(560 133) scale(.8)"/><use href="#trees" transform="translate(597 155) scale(.45)"/><use href="#trees" transform="translate(865 152) scale(.52)"/><use href="#trees" transform="translate(891 127) scale(.8)"/>
+ </g>
+ <g fill="#11142e"><path d="M0 134l425-53 115 92 95 34 95 27 40 6H0zM784 240l87-36 54-23 75-21v80z"/>
+  <use href="#trees" transform="translate(450 56) scale(2.35)"/><use href="#trees" transform="translate(531 113) scale(1.6)"/><use href="#trees" transform="translate(589 153) scale(1.15)"/><use href="#trees" transform="translate(639 184) scale(.7)"/>
+  <use href="#trees" transform="translate(832 187) scale(.63)"/><use href="#trees" transform="translate(857 153) scale(1.2)"/><use href="#trees" transform="translate(900 100) scale(2)"/><use href="#trees" transform="translate(949 31) scale(3.3)"/>
+ </g>
+ <path fill="url(#haze)" d="M0 0h1000v240H0z"/>
+</svg>
