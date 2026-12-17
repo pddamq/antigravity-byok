@@ -5,7 +5,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { normalizeBase, Profile } from './client';
 
-export type Traffic = 'catalog' | 'request' | 'success' | 'failed';
+export type Traffic = 'catalog' | 'request' | 'success' | 'failed' | 'modelUnavailable';
 
 function json(res: http.ServerResponse, status: number, body: object) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -62,7 +62,10 @@ export async function startGateway(profiles: Profile[], notify: (event: Traffic,
     const body = Buffer.concat(chunks);
     const request = JSON.parse(body.toString('utf8'));
     const profile = routes.get(request?.model);
-    if (!profile) return fail(res, 404, 'Model is not enabled for this session');
+    if (!profile) {
+      notify('modelUnavailable');
+      return fail(res, 404, 'Choose an enabled model in the current conversation. No need to create a new chat.');
+    }
     if (!Array.isArray(request.messages)) return fail(res, 400, 'Missing messages');
 
     const controller = new AbortController();
@@ -103,6 +106,7 @@ export async function startGateway(profiles: Profile[], notify: (event: Traffic,
   }
 
   return {
+    get inFlight() { return pending.size; },
     models,
     env: {
       AGY_LLM_GATEWAY_URL: url,

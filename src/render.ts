@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 const paths = {
   grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  history: 'M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l4 2',
   star: 'M10 3Q11 11 19 12Q11 13 10 21Q9 13 1 12Q9 11 10 3ZM19 2v6m-3-3h6',
   plus: 'M12 5v14M5 12h14',
   shield: 'M12 2 3 6v5q0 7 9 11 9-4 9-11V6ZM8 12l3 3 5-6',
@@ -16,9 +17,10 @@ function dashboard(logo: string) {
     <div class="brand">${logo}<div>安眠曲<small>LULLABY</small></div></div>
     <nav>
       <button data-page="library" aria-current="page">${icon('grid')}模型管理</button>
+      <button id="history">${icon('history')}找回对话</button>
       <button data-page="guide">${icon('book')}使用指南</button>
     </nav>
-    <small class="version">安眠曲 &nbsp; / &nbsp; v0.5.0</small>
+    <small class="version">安眠曲 &nbsp; / &nbsp; v0.6.0</small>
   </aside>
   <main class="workspace"><div class="wrap">
     <header class="hero">
@@ -69,7 +71,7 @@ function dashboard(logo: string) {
       <h2>快速上手</h2>
       <h3>01　连接服务</h3><p>选择预设或填写兼容 OpenAI Chat Completions 的 Base URL。远程接口使用 HTTPS，本机 Ollama 可用 http://127.0.0.1:11434/v1。</p>
       <h3>02　选择模型</h3><p>填写密钥，点击「获取列表」或直接输入模型 ID，保存后勾选要提供给原生 Agent 的模型。默认模型会预先勾选。</p>
-      <h3>03　打开开关</h3><p>先结束正在进行的任务。打开「本次使用自定义 API」，确认后在当前窗口的原生 Agent 面板新建对话并选择模型。无需重开 IDE。</p>
+      <h3>03　原对话续聊</h3><p>等任务完成后切换。安眠曲会尝试在原生面板重开当前会话。若旧模型不可用，在原对话中选择新模型；若面板为空，点「找回对话」按标题或 ID 选择。继续发送会让新服务收到已有上下文。</p>
       <h3>04　恢复默认</h3><p>关闭开关后自动恢复工作区原来的后端地址。启用期间不要提交设置中的临时 antigravity.serverUrl。要更换接口，请关闭开关、修改配置再开启。</p>
     </section>
   </div></main>`;

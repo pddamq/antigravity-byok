@@ -37,9 +37,11 @@ async function fixture(t, profiles, events = []) {
 test('native catalog is authenticated, limited to enabled models and does not expose keys', async t => {
   const p = { base: 'https://example.org/v1', model: 'custom/model', key: 'dummy-upstream-key' };
   await assert.rejects(startGateway([p, p]), /重复/);
-  const { gw, url, call } = await fixture(t, [p]);
+  const events = [];
+  const { gw, url, call } = await fixture(t, [p], events);
   assert.equal((await fetch(url + '/v1/models')).status, 401);
   assert.equal((await call('disabled')).status, 404);
+  assert.deepEqual(events.map(([event])=>event), ['modelUnavailable']);
   const catalog = await (await call()).json();
   assert.deepEqual(catalog.data.map(x => x.id), [p.model]);
   assert.ok(!JSON.stringify([gw.env, catalog]).includes(p.key));
@@ -80,10 +82,47 @@ test('provider errors omit sensitive bodies; stopping cancels active requests', 
   assert.doesNotMatch(await response.text(), /dummy-private/);
   const inflight = call('x', { stream: true });
   await waiting.promise;
+  assert.equal(gw.inFlight, 1);
   gw.dispose();
   await assert.rejects(inflight);
   await assert.rejects(call());
 });
+
+test('real agy resumes a single conversation with previous answers across A -> B -> A',
+  { skip: !process.env.LULLABY_TEST_AGY, timeout: 45000 }, async t => {
+    const root = await mkdtemp(join(tmpdir(), 'lullaby-resume-'));
+    t.after(async () => {
+      try { await rm(root, { recursive: true, force: true, maxRetries: 3 }); }
+      catch (err) { if (err.code !== 'EBUSY') throw err; }
+    });
+    const { DatabaseSync } = require('node:sqlite');
+    const prompts = [];
+    const base = await provider(t, (_, res, json) => {
+      prompts.push(json.messages);
+      const chunk = { id:'test', object:'chat.completion.chunk', model:json.model,
+        choices:[{ index:0, delta:{content:`fixture-response-${prompts.length}`}, finish_reason:'stop' }] };
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.end('data: ' + JSON.stringify(chunk) + '\n\ndata: [DONE]\n\n');
+    });
+    let id;
+    for (const model of ['first-1','other-2','first-1']) {
+      const { gw } = await fixture(t, [{ base, model, key:'' }]);
+      const env = { ...process.env, HOME:root, USERPROFILE:root, NO_PROXY:'localhost,127.0.0.1', ...gw.env };
+      await promisify(execFile)(resolve(process.env.LULLABY_TEST_AGY), [
+        '--app_data_dir=antigravity', '--model', model, ...(id ? ['--conversation', id] : []), '-p', id ? 'Continue' : 'Hello'
+      ], { cwd:root, env, timeout:12000 });
+      const db = new DatabaseSync(join(root,'.gemini','antigravity','conversation_summaries.db'), {readOnly:true});
+      const rows = db.prepare('SELECT conversation_id FROM conversation_summaries').all();
+      db.close();
+      assert.equal(rows.length, 1);
+      id ??= rows[0].conversation_id;
+      assert.equal(rows[0].conversation_id, id);
+      gw.dispose();
+    }
+    assert.equal(prompts.length, 3);
+    assert.match(JSON.stringify(prompts[1]), /fixture-response-1/);
+    assert.match(JSON.stringify(prompts[2]), /fixture-response-2/);
+  });
 
 // Explicit opt-in: real Antigravity binary with an isolated home and a mock provider.
 test('agy discovers two models, executes read_file and returns its result to the selected provider',

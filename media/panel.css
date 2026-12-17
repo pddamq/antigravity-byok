@@ -132,7 +132,7 @@ input[type=checkbox] { width: auto; vertical-align: middle; accent-color: var(--
 @media(max-width: 670px) {
   .brand, aside button svg, .sectionTitle small { display: none; }
   aside { padding: 9px; justify-content: space-between; flex-wrap: wrap; }
-  nav { margin: 0; gap: 2px; }
+  nav { margin: 0; gap: 2px; flex-wrap: wrap; }
   nav button { padding: 7px; font-size: 12px; }
   .wrap { padding: 12px; }
   .hero { padding: 18px; min-height: 140px; }

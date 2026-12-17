@@ -6,7 +6,7 @@
 <p align="center"><strong>Bring your own API key. Let Antigravity handle the tools.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/pddamq/antigravity-byok/releases/download/v0.5.0/antigravity-byok-0.5.0.vsix"><strong>Download VSIX · v0.5.0</strong></a> ·
+  <a href="https://github.com/pddamq/antigravity-byok/releases"><strong>Releases</strong></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#connect-a-model">Model setup</a> ·
   <a href="https://github.com/pddamq/antigravity-byok/issues">Issues</a> ·
@@ -22,7 +22,7 @@
 **Lullaby is a local model gateway for Antigravity IDE.** Click the moon in the Activity Bar, save your endpoint, API key and model ID, then enable your API in the current window. Antigravity handles the conversation, tool calls and permission prompts.
 
 > [!IMPORTANT]
-> **v0.5.0 switches the current workspace without opening another IDE.** Switching refreshes the native Agent panel. Finish ongoing tasks first, then start a fresh conversation. It does not migrate an in-flight response. The UI is in Chinese; the instructions below include the exact labels.
+> **v0.6.0 tries to reopen the same conversation after switching in either direction.** Wait for active tasks to finish first. If the old model is unavailable, choose an enabled model in the existing conversation. Continuing a thread may send its earlier context to your new provider.
 
 ## What the gateway does
 
@@ -34,13 +34,13 @@
 
 ### 1. Install the gateway
 
-[Download the v0.5.0 VSIX](https://github.com/pddamq/antigravity-byok/releases/download/v0.5.0/antigravity-byok-0.5.0.vsix). No build tools are needed to install it.
+Check [Releases](https://github.com/pddamq/antigravity-byok/releases) for a VSIX. If the release is still v0.5.0, build `main` for conversation recovery.
 
 <details>
-<summary>Build v0.5.0 from source with Git and Node.js 22</summary>
+<summary>Build from source with Git and Node.js 22.13+</summary>
 
 ```sh
-git clone --branch v0.5.0 --depth 1 https://github.com/pddamq/antigravity-byok.git
+git clone --depth 1 https://github.com/pddamq/antigravity-byok.git
 cd antigravity-byok
 npm ci
 npm run package
@@ -56,7 +56,7 @@ Pick a preset or [enter a custom endpoint](#connect-a-model). Add your key, clic
 
 ### 3. Verify a tool call
 
-Check the models you want, review the **辅助任务** (auxiliary tasks) label and turn on **本次使用自定义 API** (use custom API for this session). Confirm the endpoints. When the status bar shows **已连接** (connected), start a new conversation in the current Agent panel, select your model and try this read-only task:
+Check the models you want, review the **辅助任务** (auxiliary tasks) label and turn on **本次使用自定义 API** (use custom API for this session). Confirm the endpoints. When the status bar shows **已连接** (connected), check the model in the native Agent panel and try this read-only task:
 
 > Read this project's package.json. Tell me which commands run the tests and build the extension. Don't run any commands or change any files.
 
@@ -83,6 +83,15 @@ Lullaby uses [Antigravity's gateway configuration](https://docs.cloud.google.com
 The gateway listens on `127.0.0.1` only. The background `agy` service gets a temporary credential. The extension keeps provider keys in the editor's `SecretStorage`. **A local gateway doesn't make remote inference local.** Your provider may receive prompts, code, context and tool results, and may bill your account.
 
 ## Troubleshooting
+
+<details>
+<summary><strong>Can't see your conversation after switching?</strong></summary>
+
+Click **找回对话** (recover conversation) under the moon icon. Pick the thread by title, time or ID prefix. This asks the native panel to open it; it does not create another chat or resend messages. Select a model available on the current backend before continuing.
+
+For trusted local workspaces, Lullaby reads the workspace's last conversation ID and local Antigravity index in read-only mode. It saves only the ID as a workspace bookmark, never copies transcripts or edits the databases. This depends on the IDE's local schema and built-in SQLite support. If unavailable, use the native conversation search. Cloud-only or deleted conversations cannot be recovered from the local index. Force-stopping a running task may lose unfinished output.
+
+</details>
 
 <details>
 <summary><strong>Why is the switch unavailable?</strong></summary>

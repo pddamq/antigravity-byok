@@ -10,6 +10,7 @@ let selected = new Set();
 function renderNative() {
   const locked = native.running || native.starting || native.stopping;
   const toggle = $('gatewaySwitch');
+  $('history').disabled = !!native.starting || !!native.stopping;
   const editingProfile = !$('settings').hidden;
   toggle.disabled = !!native.stopping || (!locked && (!!busy || !selected.size || editingProfile));
   toggle.setAttribute('aria-checked', String(!!(native.running || native.starting)));
@@ -51,6 +52,7 @@ function nativeList() {
   renderNative();
 }
 
+$('history').onclick = () => post('history');
 $('gatewaySwitch').onclick = () => {
   status();
   if (native.running || native.starting) post('nativeStop');

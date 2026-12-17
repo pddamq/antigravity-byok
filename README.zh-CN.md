@@ -6,7 +6,7 @@
 <p align="center"><strong>用自己的 API，让反重力读代码、调工具、做任务。</strong></p>
 
 <p align="center">
-  <a href="https://github.com/pddamq/antigravity-byok/releases/download/v0.5.0/antigravity-byok-0.5.0.vsix"><strong>下载 VSIX · v0.5.0</strong></a> ·
+  <a href="https://github.com/pddamq/antigravity-byok/releases"><strong>下载版本</strong></a> ·
   <a href="#快速开始">安装与启动</a> ·
   <a href="#模型配置">模型配置</a> ·
   <a href="https://github.com/pddamq/antigravity-byok/issues">反馈问题</a> ·
@@ -22,7 +22,7 @@
 **安眠曲是 Antigravity IDE 的本地模型网关。** 点左侧月牙，保存 API Key、接口地址和模型 ID，打开「本次使用自定义 API」即可在当前窗口的原生 Agent 面板选择模型。工具调用和权限确认仍由反重力处理。
 
 > [!IMPORTANT]
-> **v0.5.0 在当前工作区切换。** 不会再打开第二个 IDE。切换时会刷新原生 Agent 面板，请先结束进行中的任务，切换后新建对话。不会把正在生成的回答迁移到另一模型。
+> **v0.6.0 在开启和关闭自定义 API 时都会尝试重新打开原对话。** 请先等当前任务完成。如果旧模型不可用，在原对话中选择可用模型。继续发送时，新服务可能收到之前的对话上下文。
 
 ## 网关负责什么？
 
@@ -34,13 +34,13 @@
 
 ### 1. 安装网关插件
 
-[直接下载 v0.5.0 安装包](https://github.com/pddamq/antigravity-byok/releases/download/v0.5.0/antigravity-byok-0.5.0.vsix)，无需自行编译。
+在 [Releases](https://github.com/pddamq/antigravity-byok/releases) 下载 VSIX。若安装包仍是 v0.5.0，请从 `main` 构建带有会话恢复功能的新版。
 
 <details>
-<summary>使用 Git 和 Node.js 22 从源码构建 v0.5.0</summary>
+<summary>使用 Git 和 Node.js 22.13+ 从源码构建</summary>
 
 ```sh
-git clone --branch v0.5.0 --depth 1 https://github.com/pddamq/antigravity-byok.git
+git clone --depth 1 https://github.com/pddamq/antigravity-byok.git
 cd antigravity-byok
 npm ci
 npm run package
@@ -56,7 +56,7 @@ npm run package
 
 ### 3. 试一次真正的工具调用
 
-勾选模型，确认「辅助任务」标记，打开 **本次使用自定义 API**。确认接口后等待状态栏显示「已连接」，在当前窗口的 Antigravity 面板里新建对话、选模型，试试这条只读任务：
+勾选模型，确认「辅助任务」标记，打开 **本次使用自定义 API**。确认接口后等待状态栏显示「已连接」，在原生面板检查模型，试试这条只读任务：
 
 > 请读取当前项目的 package.json，列出实际存在的测试和打包命令。只读文件，不执行命令，也不修改代码。
 
@@ -83,6 +83,15 @@ npm run package
 网关只监听 `127.0.0.1`。后台 `agy` 拿到临时连接凭据，服务商密钥保存在编辑器的 `SecretStorage`。**网关在本机，不代表推理也在本机。** 远程服务可能收到提示词、代码、上下文和工具结果，并按你的账户计费。
 
 ## 使用边界与排错
+
+<details>
+<summary><strong>切回后列表里找不到对话怎么办？</strong></summary>
+
+点击左侧月牙 → **找回对话**，按标题、时间或 ID 前缀选择。安眠曲会请求原生面板打开这条会话，不另建聊天、不自动重发消息。继续提问前，请确认所选模型在当前后端可用。
+
+仅在可信本地工作区读取反重力的会话游标和本地索引，工作区书签只保存 ID，不复制聊天正文、不修改数据库。自动恢复依赖 IDE 的本地存储格式和内置 SQLite 支持，索引不可用时改用原生搜索。仅在云端保存或已删除的对话无法通过本地索引找回。强制关闭可能丢失未完成的输出。
+
+</details>
 
 <details>
 <summary><strong>开关为什么不可用？</strong></summary>

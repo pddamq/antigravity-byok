@@ -73,6 +73,7 @@ async function setup(t, previous, shared, initial = {}) {
   delete require.cache[require.resolve('../out/extension')];
   delete require.cache[require.resolve('../out/render')];
   delete require.cache[require.resolve('../out/native')];
+  delete require.cache[require.resolve('../out/conversations')];
   const { activate } = require('../out/extension');
   t.mock.method(global, 'fetch', async (url, init) => {
     calls.push({ url, init });
@@ -192,6 +193,31 @@ test('recover a stale binding on activation without turning the switch back on',
   assert.equal(state.get('lullaby.workspaceHub'), undefined);
 });
 
+test('manual stop does not discard an in-flight request without explicit confirmation', async t => {
+  const { commands, dash, vscode } = await setup(t, previous);
+  const children = mockHub(t, commands);
+  const gateway = { inFlight: 1, env: {}, dispose() {} };
+  t.mock.method(require('../out/gateway'), 'startGateway', async () => gateway);
+  vscode.window.showWarningMessage = async () => undefined;
+  await commands['orbit.nativeStart']();
+  await commands['orbit.nativeStop']();
+  assert.equal(dash('gatewaySwitch').getAttribute('aria-checked'), 'true');
+  assert.ok(!children[0].killed);
+  vscode.window.showWarningMessage = async () => '强制关闭';
+  await commands['orbit.nativeStop']();
+  assert.equal(children[0].killed, true);
+});
+
+test('history action falls back to the native picker if the project has no local index', async t => {
+  const { side, flush, vscode } = await setup(t, previous);
+  const calls = [];
+  vscode.commands.executeCommand = async command => calls.push(command);
+  vscode.workspace.workspaceFolders = [];
+  side('history').click();
+  await flush();
+  assert.deepEqual(calls, ['antigravity.searchConversations']);
+});
+
 test('cancel before confirmation never starts a backend', async t => {
   const { dash, flush, commands, vscode, writes } = await setup(t, previous);
   const children = mockHub(t, commands);
@@ -229,7 +255,7 @@ test('stale gateway callbacks cannot change a stopped or restarted session', asy
 test('only gateway controls are present in the activity bar and native Agent title', async t => {
   const { dash, bar, commands, calls, outbound } = await setup(t);
   const { contributes } = require('../package.json');
-  assert.deepEqual(Object.keys(commands).sort(), ['orbit.dashboard', 'orbit.nativeStart', 'orbit.nativeStop']);
+  assert.deepEqual(Object.keys(commands).sort(), ['orbit.dashboard', 'orbit.history', 'orbit.nativeStart', 'orbit.nativeStop']);
   assert.deepEqual(contributes.commands.map(c => c.command).sort(), Object.keys(commands).sort());
   assert.equal(contributes.views.lullaby[0].id, 'orbit.gateway');
   assert.match(contributes.menus['view/title'][0].when, /antigravity\.panel/);

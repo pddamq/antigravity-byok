@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import * as vscode from 'vscode';
 import { Profile } from './client';
 import { startGateway, Traffic } from './gateway';
+import { ConversationBusy, Conversations } from './conversations';
 
 type Gateway = Awaited<ReturnType<typeof startGateway>>;
 type Binding = { url: string; previous?: string };
@@ -82,10 +83,31 @@ export class NativeSession {
   private requests = 0;
   private discovered = false;
   private selected: string[] = [];
+  private resumeController?: AbortController;
+  private resumeId?: string;
+  private warnedModel = false;
+  private readonly conversations: Conversations;
 
   constructor(private context: vscode.ExtensionContext, private changed: () => void,
     private confirm = (detail: string) => vscode.window.showInformationMessage('在当前工作区启用自定义 API？',
-      { modal: true, detail }, '启用')) {}
+      { modal: true, detail }, '启用')) {
+    this.conversations = new Conversations(context);
+  }
+
+  async pickConversation() {
+    this.resumeController?.abort();
+    this.resumeId = undefined;
+    await this.conversations.pick();
+  }
+
+  private resume(id?: string) {
+    this.resumeController?.abort();
+    if (!id || this.closed) return;
+    const controller = this.resumeController = new AbortController();
+    void this.conversations.resume(id, controller.signal).catch(() => {
+      if (!controller.signal.aborted) void vscode.window.showWarningMessage('请点击安眠曲「找回对话」重新打开会话。');
+    });
+  }
 
   get state() {
     return { running: !!this.hub, starting: !!this.controller && !this.hub, stopping: !!this.stopping,
@@ -97,12 +119,28 @@ export class NativeSession {
     this.discovered = true;
     if (event === 'catalog') {
       this.info = '原生 Agent 已获取模型列表';
+      this.resumeWhenReady();
+    } else if (event === 'modelUnavailable') {
+      this.info = '原模型不可用，请在原会话里选择已启用的模型。';
+      if (!this.warnedModel) {
+        this.warnedModel = true;
+        void vscode.window.showWarningMessage(this.info);
+      }
     } else if (event === 'request') {
+      this.resumeId = undefined;
+      this.resumeController?.abort();
       this.requests++;
       this.info = '正在转发 Agent 请求…';
     } else if (event === 'success') this.info = '已转发模型响应';
     else this.info = `上次请求失败 · HTTP ${status}`;
     this.changed();
+  }
+
+  private resumeWhenReady() {
+    if (!this.discovered || !this.resumeId || !this.hub) return;
+    const id = this.resumeId;
+    this.resumeId = undefined;
+    this.resume(id);
   }
 
   // Never undo an independent edit made while the gateway was active.
@@ -137,7 +175,7 @@ export class NativeSession {
     this.changed();
     const endpoints = profiles.map(p => `${p.model} → ${p.base}`).join('\n');
     try {
-      const accepted = await this.confirm(`原生 Agent 面板会刷新，请先结束进行中的任务。将临时修改当前工作区的 antigravity.serverUrl，关闭后恢复。代码、工具结果及辅助请求可能发往以下接口并产生费用：\n\n${endpoints}`);
+      const accepted = await this.confirm(`将切换后端并尝试继续当前对话。续聊时，已有上下文、代码和工具结果可能发往以下接口并产生费用。请先结束当前任务。关闭后恢复工作区原后端。\n\n${endpoints}`);
       if (controller.signal.aborted) return;
       if (!accepted) { this.controller = undefined; this.changed(); return; }
       const work = this.connect(profiles, folders.map(folder => folder.uri.fsPath), controller.signal, checkCurrent);
@@ -154,6 +192,8 @@ export class NativeSession {
   }
 
   private async connect(profiles: (Profile & { id: string })[], folders: string[], signal: AbortSignal, checkCurrent?: () => Promise<void>) {
+    this.resumeController?.abort();
+    this.warnedModel = false;
     await this.restore();
     await checkCurrent?.();
     signal.throwIfAborted();
@@ -170,6 +210,8 @@ export class NativeSession {
       if (!signal.aborted) void this.stop('后台服务已退出，已停止转发。').catch(() => {});
     });
     signal.throwIfAborted();
+    this.resumeId = await this.conversations.capture();
+    signal.throwIfAborted();
     const binding: Binding = { url, previous: workspaceUrl() };
     await this.context.workspaceState.update(bindingKey, binding);
     signal.throwIfAborted();
@@ -181,6 +223,7 @@ export class NativeSession {
     if (!this.discovered) this.info = '等待原生 Agent 获取模型列表…';
     this.changed();
     await vscode.commands.executeCommand('antigravity.panel.focus');
+    if (!signal.aborted) this.resumeWhenReady();
     if (!signal.aborted && !this.discovered) {
       this.discoveryTimer = setTimeout(() => {
         if (signal.aborted || this.discovered) return;
@@ -192,9 +235,22 @@ export class NativeSession {
     }
   }
 
+  async switchBack() {
+    if (this.gateway?.inFlight) throw new ConversationBusy('自定义 API 仍在生成，请等待完成或先在原生面板停止任务。');
+    if (!this.hub || this.pending || this.stopping) return this.stop();
+    const current = this.controller;
+    const id = await this.conversations.capture();
+    if (current !== this.controller || this.closed) return;
+    if (this.gateway?.inFlight) throw new ConversationBusy('仍有请求正在转发，请稍后再切换。');
+    await this.stop();
+    if (id && !this.closed && !this.controller) this.resume(id);
+  }
+
   stop(info = this.hub ? '已关闭自定义 API' : '已取消启动。'): Promise<void> {
     if (this.stopping) return this.stopping;
     clearTimeout(this.discoveryTimer);
+    this.resumeController?.abort();
+    this.resumeId = undefined;
     this.controller?.abort();
     this.controller = undefined;
     this.stopping = this.disconnect(info).finally(() => {
@@ -219,7 +275,11 @@ export class NativeSession {
     catch (error) {
       this.info = '恢复失败，请检查工作区 antigravity.serverUrl 设置。';
       throw error;
-    } finally { child?.kill(); }
+    } finally {
+      // Disconnect the panel before reaping the Hub. Let its final writes settle.
+      if (child && !this.closed && child.exitCode === null && child.signalCode === null) await delay(450);
+      if (child && child.exitCode === null && child.signalCode === null) child.kill();
+    }
   }
 
   dispose() { this.closed = true; return this.stop(); }

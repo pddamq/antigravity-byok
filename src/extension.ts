@@ -3,12 +3,14 @@ import { randomBytes } from 'node:crypto';
 import { listModels, makeProfile, Profile } from './client';
 import { render } from './render';
 import { NativeSession } from './native';
+import { ConversationBusy } from './conversations';
 import { Change, Entry, Library, readLibrary, sameEntry, updateLibrary } from './library';
 
 type Action = Change
   | { type: 'models'; profile: Profile; id?: string; forget: boolean }
   | { type: 'nativeStart'; ids: string[] }
   | { type: 'nativeStop' }
+  | { type: 'history' }
   | { type: 'ready' };
 
 class GatewayController implements vscode.WebviewViewProvider {
@@ -55,8 +57,23 @@ class GatewayController implements vscode.WebviewViewProvider {
   }
 
   async stopNative() {
-    try { await this.native.stop(); }
-    catch { void vscode.window.showErrorMessage(this.native.state.info); }
+    try { await this.native.switchBack(); }
+    catch (error) {
+      const message = error instanceof Error ? error.message : this.native.state.info;
+      this.post('error', message);
+      if (error instanceof ConversationBusy) {
+        const force = await vscode.window.showWarningMessage(message,
+          { modal: true, detail: '强制关闭会中断正在进行的任务，最后一轮可能未保存。' }, '强制关闭');
+        if (force === '强制关闭') await this.native.stop().catch(() => vscode.window.showErrorMessage(this.native.state.info));
+        return;
+      }
+      void vscode.window.showWarningMessage(message);
+    }
+  }
+
+  async history() {
+    try { await this.native.pickConversation(); }
+    catch { void vscode.window.showWarningMessage('无法打开原生会话，请检查反重力面板是否已就绪。'); }
   }
 
   async restore() {
@@ -118,6 +135,7 @@ class GatewayController implements vscode.WebviewViewProvider {
       return;
     }
     if (action.type === 'nativeStop') return this.stopNative();
+    if (action.type === 'history') return this.history();
     if (action.type === 'nativeStart') {
       try { await this.startNative(action.ids); }
       catch (error) { this.post('error', error instanceof Error ? error.message : '启动失败'); }
@@ -179,6 +197,7 @@ export async function activate(context: vscode.ExtensionContext) {
     }),
     vscode.window.registerWebviewViewProvider('orbit.gateway', controller, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.commands.registerCommand('orbit.dashboard', () => controller.dashboard()),
+    vscode.commands.registerCommand('orbit.history', () => controller.history()),
     vscode.commands.registerCommand('orbit.nativeStart', async () => {
       try { await controller.startNative(); }
       catch (error) { void vscode.window.showErrorMessage(error instanceof Error ? error.message : '启动失败'); }

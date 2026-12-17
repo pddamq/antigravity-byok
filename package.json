@@ -3,7 +3,7 @@
   "displayName": "安眠曲",
   "icon": "media/icon.png",
   "description": "在当前工作区一键切换反重力原生 Agent 的自定义 OpenAI 兼容 API，无需再开 IDE。",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "local-tools",
   "private": true,
   "engines": {
@@ -13,20 +13,43 @@
     "Other"
   ],
   "main": "./out/extension.js",
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "viewsContainers": {
-      "activitybar": [{ "id": "lullaby", "title": "安眠曲 · API 网关", "icon": "media/moon.svg" }]
+      "activitybar": [
+        {
+          "id": "lullaby",
+          "title": "安眠曲 · API 网关",
+          "icon": "media/moon.svg"
+        }
+      ]
     },
     "views": {
-      "lullaby": [{ "id": "orbit.gateway", "name": "API 配置", "type": "webview" }]
+      "lullaby": [
+        {
+          "id": "orbit.gateway",
+          "name": "API 配置",
+          "type": "webview"
+        }
+      ]
     },
     "menus": {
       "view/title": [
-        { "command": "orbit.dashboard", "when": "view == antigravity.panel || view == orbit.gateway", "group": "navigation@3" }
+        {
+          "command": "orbit.dashboard",
+          "when": "view == antigravity.panel || view == orbit.gateway",
+          "group": "navigation@3"
+        }
       ]
     },
     "commands": [
+      {
+        "command": "orbit.history",
+        "title": "安眠曲: 找回当前工作区对话",
+        "icon": "$(history)"
+      },
       {
         "command": "orbit.nativeStart",
         "title": "安眠曲: 在当前工作区启用默认模型"
@@ -38,7 +61,10 @@
       {
         "command": "orbit.dashboard",
         "title": "安眠曲: 打开模型控制台",
-        "icon": { "light": "media/moon.svg", "dark": "media/moon.svg" }
+        "icon": {
+          "light": "media/moon.svg",
+          "dark": "media/moon.svg"
+        }
       }
     ]
   },
@@ -47,10 +73,10 @@
     "test": "npm run compile && node --test test/*.test.cjs",
     "vscode:prepublish": "npm run compile",
     "test:ide": "npm run compile && node test/ide-smoke.cjs",
-    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license --out 安眠曲-0.5.0.vsix"
+    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license --out 安眠曲-0.6.0.vsix"
   },
   "devDependencies": {
-    "@types/node": "^20.17.0",
+    "@types/node": "^22.20.8",
     "@types/vscode": "1.90.0",
     "@vscode/vsce": "3.6.2",
     "jsdom": "^26.1.0",
