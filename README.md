@@ -6,7 +6,7 @@
 <p align="center"><strong>Bring your own API key. Let Antigravity handle the tools.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/pddamq/antigravity-byok/releases"><strong>Releases</strong></a> ·
+  <a href="https://github.com/pddamq/antigravity-byok/releases/download/v0.8.1/antigravity-byok-0.8.1.vsix"><strong>Download VSIX · v0.8.1</strong></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#connect-a-model">Model setup</a> ·
   <a href="https://github.com/pddamq/antigravity-byok/issues">Issues</a> ·
@@ -22,7 +22,7 @@
 **Lullaby is a local model gateway for Antigravity IDE.** Click the moon in the Activity Bar, save your endpoint, API key and model ID, then enable your API in the current window. Antigravity handles the conversation, tool calls and permission prompts.
 
 > [!IMPORTANT]
-> **v0.6.0 tries to reopen the same conversation after switching in either direction.** Wait for active tasks to finish first. If the old model is unavailable, choose an enabled model in the existing conversation. Continuing a thread may send its earlier context to your new provider.
+> **v0.8.1 adds GitHub release checks.** Mix OpenAI Chat Completions, OpenAI Responses and Anthropic Messages in one gateway. Existing profiles keep using Chat Completions. Continuing a thread may send its earlier context to your new provider.
 
 ## What the gateway does
 
@@ -34,13 +34,13 @@
 
 ### 1. Install the gateway
 
-Check [Releases](https://github.com/pddamq/antigravity-byok/releases) for a VSIX. If the release is still v0.5.0, build `main` for conversation recovery.
+[Download the v0.8.1 VSIX](https://github.com/pddamq/antigravity-byok/releases/download/v0.8.1/antigravity-byok-0.8.1.vsix) or [read the release notes](https://github.com/pddamq/antigravity-byok/releases/tag/v0.8.1). Upgrading from an earlier version preserves your model profiles.
 
 <details>
 <summary>Build from source with Git and Node.js 22.13+</summary>
 
 ```sh
-git clone --depth 1 https://github.com/pddamq/antigravity-byok.git
+git clone --branch v0.8.1 --depth 1 https://github.com/pddamq/antigravity-byok.git
 cd antigravity-byok
 npm ci
 npm run package
@@ -50,11 +50,23 @@ npm run package
 
 In Antigravity IDE, choose **Extensions → ⋯ → Install from VSIX...** and select the file. Open a local project and click the **moon** in the Activity Bar. The moon in the Agent title bar and **安眠曲** in the status bar also open the full dashboard. Upgrades retain saved profiles.
 
+Click **检查更新** (check for updates) in the sidebar or dashboard to compare your installed version with the latest stable GitHub Release. Daily checks are opt-in. Only public release metadata is requested, with no API keys, project files or prompts. A newer release offers a link to its VSIX, if available. Install it manually; the extension never replaces itself or downgrades a local build.
+
 ### 2. Save a model
 
-Pick a preset or [enter a custom endpoint](#connect-a-model). Add your key, click **获取列表** (list models), select a model and click **保存并设为默认** (save as default). If your provider doesn't expose a catalog, type the model ID manually.
+Pick a preset or [enter a custom endpoint](#connect-a-model). Check **接口协议** (protocol), add your key, click **获取列表** (list models), select a model and click **保存并设为默认** (save as default). If your provider doesn't expose a catalog, type the model ID manually.
 
-### 3. Verify a tool call
+### 3. Check tool support before switching
+
+Click **检测能力** (test capabilities) on a model card, or choose **检测并启用** (test and enable) when turning on the gateway. The preflight checks only selected models without fresh results. You can explicitly skip the test. **获取列表** only checks discovery. Each test costs up to two potentially billable requests with a combined 30-second timeout. It uses a simulated function and random values, never executes commands, reads project files or sends conversation history.
+
+- **Agent 可用**: the model streamed both turns, called the requested function with the expected arguments, and returned a random code from the simulated tool result.
+- **仅返回文本 / 工具验证未通过**: the test did not receive a valid call, the expected result or SSE. A failed check alone does not prove a model can never call tools.
+- **检测异常**: check the HTTP status, network or protocol. Failed results trigger a warning before switching; choose **仍然启用** only if you want to proceed anyway.
+
+Passing results expire after 24 hours, others after 10 minutes. Changes to endpoint, key, model, protocol or output cap invalidate the cache. Manual tests always run again. First-delta latency and average tokens per second are indicative; the rate includes request latency and requires provider usage data.
+
+### 4. Verify a tool call
 
 Check the models you want, review the **辅助任务** (auxiliary tasks) label and turn on **本次使用自定义 API** (use custom API for this session). Confirm the endpoints. When the status bar shows **已连接** (connected), check the model in the native Agent panel and try this read-only task:
 
@@ -66,11 +78,17 @@ Turn the switch off to restore the previous backend or edit your model selection
 
 ## Connect a model
 
-**Hosted API.** Select OpenAI, DeepSeek or OpenRouter and enter the corresponding key. For a different OpenAI Chat Completions service, choose **自定义** (custom) and enter a base URL such as `https://api.example.com/v1`. Remote endpoints require HTTPS and must not redirect.
+Choose the **protocol exposed by the endpoint**, not the model brand. A Claude model served through a Chat Completions proxy still uses Chat Completions. You can mix protocols in one session with distinct model IDs.
+
+- **OpenAI Chat Completions** — `/chat/completions`, Bearer auth. Default for older profiles, OpenAI, DeepSeek, OpenRouter and Ollama. Requests and replies pass through unchanged.
+- **OpenAI Responses API** — choose **Responses** for `https://api.openai.com/v1/responses`. Uses Bearer auth and `store: false`; history is sent as input items. The optional output cap limits the Agent's `max_output_tokens`.
+- **Anthropic Messages** — choose **Anthropic** for `https://api.anthropic.com/v1/messages`. Uses `x-api-key` and `anthropic-version: 2023-06-01`. The default `max_tokens` cap is 8,192. Set **最大输出 Token** to override it.
+
+Use the versioned base URL (e.g. `https://api.example.com/v1`) or the full path matching the selected protocol. Remote endpoints require direct HTTPS. Turn the gateway off before editing, save and re-enable it. Adding a preset does not test inference or consume model tokens.
 
 **Local Ollama.** Start [Ollama](https://ollama.com/) and run `ollama list`. Select the Ollama preset, keep `http://127.0.0.1:11434/v1`, and enter the exact local model name. A default local installation needs no key.
 
-**Native Agent requirements.** Select distinct model IDs. Both the model and endpoint must support streaming `tools` and `tool_calls`. Responses-only or Anthropic Messages-only services need a Chat Completions adapter.
+**Adapter scope.** Antigravity still connects to the local Chat Completions gateway. It translates text, image input, function tools, parallel calls, tool outputs, SSE and JSON replies. Choose a provider that supports streaming function calls. Provider-hosted tools, audio, persistent Responses sessions and provider-specific reasoning traces are outside this adapter.
 
 ## Where does a request go?
 
@@ -103,7 +121,7 @@ Save and check at least one model. Use a trusted local folder with a native exte
 <details>
 <summary><strong>The model is listed. Why does chat fail?</strong></summary>
 
-Discovery calls `GET /models`; inference calls `POST /chat/completions`. For `401`, check the key; `403`, model access; `404`, base path and model ID; `429`, quota or rate limits. If chat works but tools don't, try the read-only task above to check whether the endpoint returns tool calls.
+Discovery calls `GET /models`; inference uses the selected protocol's POST endpoint. For `401`, check the key and authentication scheme; `403`, model access; `404`, protocol, base path and model ID; `429`, quota or rate limits. If chat works but tools don't, try the read-only task above.
 
 </details>
 
@@ -116,7 +134,7 @@ Turn off the switch. The Agent panel refreshes. If recovery fails, restore the p
 
 ## Testing and contributing
 
-On Windows, Antigravity IDE 1.107.0 requested the gateway's model catalog. In a separate test, `agy 1.5.32` selected a model, executed `read_file` and returned the result to a **mock provider**. End-to-end GUI sessions with live providers still need verification.
+On Windows, Antigravity IDE 1.107.0 requested the gateway's model catalog. In separate tests `agy 1.5.32` executed `read_file` and returned the result to **mock providers for all three protocols**. Live provider accounts were not used.
 
 Run `npm test` for the regression suite. To include the real CLI with a local mock provider, first set `$env:LULLABY_TEST_AGY = "$HOME\.gemini\bin\agy.exe"` in PowerShell. Start with [request routing](https://github.com/pddamq/antigravity-byok/blob/main/src/gateway.ts), [native window lifecycle](https://github.com/pddamq/antigravity-byok/blob/main/src/native.ts) or [tests](https://github.com/pddamq/antigravity-byok/tree/main/test).
 

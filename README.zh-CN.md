@@ -6,7 +6,7 @@
 <p align="center"><strong>用自己的 API，让反重力读代码、调工具、做任务。</strong></p>
 
 <p align="center">
-  <a href="https://github.com/pddamq/antigravity-byok/releases"><strong>下载版本</strong></a> ·
+  <a href="https://github.com/pddamq/antigravity-byok/releases/download/v0.8.1/antigravity-byok-0.8.1.vsix"><strong>下载 VSIX · v0.8.1</strong></a> ·
   <a href="#快速开始">安装与启动</a> ·
   <a href="#模型配置">模型配置</a> ·
   <a href="https://github.com/pddamq/antigravity-byok/issues">反馈问题</a> ·
@@ -22,7 +22,7 @@
 **安眠曲是 Antigravity IDE 的本地模型网关。** 点左侧月牙，保存 API Key、接口地址和模型 ID，打开「本次使用自定义 API」即可在当前窗口的原生 Agent 面板选择模型。工具调用和权限确认仍由反重力处理。
 
 > [!IMPORTANT]
-> **v0.6.0 在开启和关闭自定义 API 时都会尝试重新打开原对话。** 请先等当前任务完成。如果旧模型不可用，在原对话中选择可用模型。继续发送时，新服务可能收到之前的对话上下文。
+> **v0.8.1 新增 GitHub 更新检测。** 可同时使用 OpenAI Chat Completions、OpenAI Responses 和 Anthropic Messages。旧配置仍走 Chat Completions。续聊时新服务可能收到之前的上下文。
 
 ## 网关负责什么？
 
@@ -34,13 +34,13 @@
 
 ### 1. 安装网关插件
 
-在 [Releases](https://github.com/pddamq/antigravity-byok/releases) 下载 VSIX。若安装包仍是 v0.5.0，请从 `main` 构建带有会话恢复功能的新版。
+[直接下载 v0.8.1 安装包](https://github.com/pddamq/antigravity-byok/releases/download/v0.8.1/antigravity-byok-0.8.1.vsix) 或[查看更新说明](https://github.com/pddamq/antigravity-byok/releases/tag/v0.8.1)。可覆盖安装，保留已有模型配置。
 
 <details>
 <summary>使用 Git 和 Node.js 22.13+ 从源码构建</summary>
 
 ```sh
-git clone --depth 1 https://github.com/pddamq/antigravity-byok.git
+git clone --branch v0.8.1 --depth 1 https://github.com/pddamq/antigravity-byok.git
 cd antigravity-byok
 npm ci
 npm run package
@@ -50,11 +50,23 @@ npm run package
 
 在 Antigravity IDE 的扩展面板点 **⋯ → 从 VSIX 安装**，选择安装包。打开本地项目，点左侧活动栏的**月牙图标**直接配置。原生 Agent 标题栏的月牙和底部状态栏的「安眠曲」都能打开大控制台。升级保留模型配置。
 
+在侧栏或控制台点击 **检查更新**，可比较当前安装版本和 GitHub 最新正式版。每日自动检查默认关闭，可自行勾选。检测只请求公开发行信息，不发送 API Key、项目或对话。发现更新时可打开发布页，若有对应附件则可直接下载 VSIX。安装仍由你手动完成，不会自动替换或降级插件。
+
 ### 2. 连接一个模型
 
-选择预设或填写[自定义地址](#模型配置)，输入密钥，点击 **获取列表**，选中模型后点 **保存并设为默认**。服务商不提供列表时，手填模型 ID 即可。
+选择预设或填写[自定义地址](#模型配置)，确认 **接口协议**，输入密钥，点击 **获取列表**，选中模型后点 **保存并设为默认**。服务商不提供列表时，手填模型 ID 即可。
 
-### 3. 试一次真正的工具调用
+### 3. 启用前检测工具能力
+
+点模型卡片的 **检测能力**，或开启网关时选择 **检测并启用**。仅检测未验证或缓存已过期的所选模型，也可以明确跳过。**获取列表** 只检查目录，不会发起推理。每个模型的检测最多发两次可能计费的请求，合计超时 30 秒。只发送临时随机值与模拟工具定义，不执行命令、不读项目文件、不发送对话。
+
+- **Agent 可用**：两轮均返回 SSE；模型按要求调用模拟函数，并正确复述工具返回的随机确认码。
+- **仅返回文本 / 工具验证未通过**：本次没有收到有效工具调用、正确的回传确认码或 SSE。单次失败不代表模型永久不支持。
+- **检测异常**：查看 HTTP 错误码、网络或协议提示。未通过时会在切换前警告，只有明确选择「仍然启用」才继续。
+
+通过结果保留 24 小时，其他结果保留 10 分钟。改动模型、地址、协议、密钥或输出上限后失效。可手动复测。首包和平均速率仅供参考，速率包含等待时间，依赖上游返回的 Token 用量。
+
+### 4. 试一次真正的工具调用
 
 勾选模型，确认「辅助任务」标记，打开 **本次使用自定义 API**。确认接口后等待状态栏显示「已连接」，在原生面板检查模型，试试这条只读任务：
 
@@ -66,11 +78,17 @@ npm run package
 
 ## 模型配置
 
-**云端 API**　选择 OpenAI、DeepSeek 或 OpenRouter 预设，再填写对应密钥。其他服务选「自定义」，填写兼容 OpenAI Chat Completions 的 Base URL，例如 `https://api.example.com/v1`。远程地址需要直达的 HTTPS 接口。
+**按服务商实际提供的接口选协议，不要只看模型名。** 例如，某个中转站通过 `/chat/completions` 提供 Claude，就选 Chat Completions。同一个工作区可以勾选不同协议的模型，但模型 ID 不能重复。
+
+- **OpenAI Chat Completions**：请求 `/chat/completions`，使用 Bearer 鉴权，原样透传。旧配置、OpenAI、DeepSeek、OpenRouter 和 Ollama 预设默认使用此协议。
+- **OpenAI Responses API**：点 **Responses**，对应 `https://api.openai.com/v1/responses`，使用 Bearer 鉴权。网关设置 `store: false`，把会话历史转为输入项。可设置「最大输出 Token」限制 `max_output_tokens`。
+- **Anthropic Messages**：点 **Anthropic**，对应 `https://api.anthropic.com/v1/messages`，使用 `x-api-key` 和 `anthropic-version: 2023-06-01`。默认 `max_tokens` 上限为 8192，可在「最大输出 Token」中更改。
+
+地址可填带版本号的根路径（例如 `https://api.example.com/v1`），也可以填与协议匹配的完整接口地址。远程服务必须使用直达的 HTTPS 接口。修改已有配置时先关闭网关，保存后再打开。
 
 **本机 Ollama**　启动 [Ollama](https://ollama.com/)，运行 `ollama list`。选择 Ollama 预设，地址保留 `http://127.0.0.1:11434/v1`，默认本机服务的密钥留空。模型 ID 必须与本机列表一致。
 
-**原生 Agent**　勾选的模型 ID 不能重复。请确认模型和服务端都支持流式 `tools` / `tool_calls`。仅提供 Responses 或 Anthropic Messages 的接口需要先适配 Chat Completions。
+**适配范围**　反重力仍通过本机 Chat Completions 网关连接。网关负责转换文本、图片输入、函数工具、并行调用、工具结果、SSE 和 JSON 回复。请选择支持流式函数调用的模型。暂不适配厂商托管工具、音频、Responses 云端会话和厂商专有推理轨迹。
 
 ## 一次请求经过哪里？
 
@@ -103,7 +121,7 @@ npm run package
 <details>
 <summary><strong>模型能列出来，但请求失败怎么办？</strong></summary>
 
-控制台用 `GET /models` 获取列表。原生 Agent 发起推理时，网关转发 `POST /chat/completions`。`401` 检查密钥，`403` 检查模型权限，`404` 检查版本路径和模型 ID，`429` 检查配额或请求频率。
+控制台用 `GET /models` 获取列表。推理请求使用所选协议对应的 POST 接口。`401` 检查密钥与鉴权方式，`403` 检查模型权限，`404` 检查协议、版本路径和模型 ID，`429` 检查配额或请求频率。
 
 </details>
 
@@ -116,7 +134,7 @@ npm run package
 
 ## 验证与贡献
 
-已在 Windows 上验证 Antigravity IDE 1.107.0 能向网关请求模型目录。另一次测试使用 `agy 1.5.32` 和**模拟上游**完成了模型选择、读取文件与结果回传。真实第三方 API 在图形界面中的完整工具调用仍待更多验证。
+已在 Windows 上验证 Antigravity IDE 1.107.0 能向网关请求模型目录。使用 `agy 1.5.32` 和**三种协议的模拟上游**分别完成了读取文件与结果回传。尚未使用真实供应商账户联测。
 
 运行 `npm test` 执行回归测试。要加跑真实 `agy` 与本机模拟服务的联测，先在 PowerShell 设置 `$env:LULLABY_TEST_AGY = "$HOME\.gemini\bin\agy.exe"`。入口代码：[请求转发](https://github.com/pddamq/antigravity-byok/blob/main/src/gateway.ts) · [原生窗口](https://github.com/pddamq/antigravity-byok/blob/main/src/native.ts) · [回归测试](https://github.com/pddamq/antigravity-byok/tree/main/test)。
 

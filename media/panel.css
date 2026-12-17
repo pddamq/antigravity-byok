@@ -57,7 +57,16 @@ aside { display: flex; flex-direction: column; padding: 32px 18px 20px; backgrou
 nav { display: grid; gap: 7px; margin: 44px 0 28px; }
 nav button { justify-content: flex-start; padding: 12px 16px; gap: 13px; color: var(--muted); font-size: 14px; border-color: transparent; background: transparent; }
 nav button[aria-current=page] { background: linear-gradient(100deg,#9275fc30,var(--tint)); color: var(--accent); border-color: #967fff38; font-weight: 600; }
-.version { margin: auto auto 0; font-size: 11px; }
+.updates { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 14px; margin-top: 14px; }
+.updates .row { flex-wrap: wrap; gap: 5px 10px; }
+.updates button { padding: 4px 8px; font-size: 12px; gap: 5px; }
+.updates button .icon { width: 14px; height: 14px; }
+.updates label { margin: 0; font-size: 12px; color: var(--muted); cursor: pointer; }
+.updates input { margin: 0 3px 2px 0; }
+#updateStatus { color: var(--accent); overflow-wrap: anywhere; }
+#updateStatus:empty { display: none; }
+#updateStatus.error { color: var(--danger); }
+#updateStatus.available { color: var(--green); }
 .workspace { overflow: auto; background: radial-gradient(ellipse at 76% 0%, #6952df1b, transparent 65%); }
 .wrap { width: min(100%, 1140px); padding: clamp(18px, 3vw, 42px); margin: auto; }
 .hero {
@@ -100,6 +109,7 @@ label small { margin-left: 5px; font-weight: 400; }
 input[type=checkbox] { width: auto; vertical-align: middle; accent-color: var(--accent); }
 #fetch { color: var(--accent); padding: 10px 13px; }
 #models { margin-top: 8px; }
+#protocolHint { display: block; margin-top: 6px; font-family: var(--vscode-editor-font-family, monospace); }
 .actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 23px; border-top: 1px solid var(--line); padding-top: 18px; }
 .actions small { margin-right: auto; gap: 6px; }
 .actions .icon { width: 15px; }
@@ -109,6 +119,21 @@ input[type=checkbox] { width: auto; vertical-align: middle; accent-color: var(--
 .avatar { color: var(--accent); background: var(--tint); border-radius: 12px; width: 42px; height: 42px; display: grid; place-items: center; font-size: 20px; }
 .identity { flex: 1; min-width: 0; }
 .identity > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.probeHint { font-size: 12px; }
+.probeBadge { color: var(--muted); font-size: 11px; flex: none; }
+.probeBadge[data-kind=agent] { color: var(--green); }
+.probeBadge[data-kind=text], .probeBadge[data-kind=partial] { color: #e5a442; }
+.probeBadge[data-kind=error] { color: var(--danger); }
+.probeBadge[data-kind=testing], #probeInfo { color: var(--accent); }
+.identity .probeDetails { white-space: normal; overflow-wrap: anywhere; font-size: 11px; }
+#probeProgress { display: flex; align-items: center; gap: 10px; margin-top: 12px; justify-content: space-between; }
+#probeInfo { overflow-wrap: anywhere; }
+#cancelProbe { padding: 5px 9px; }
+@media(max-width: 800px) {
+  .card, #nativeList label { flex-wrap: wrap; }
+  .identity { flex-basis: calc(100% - 58px); }
+  #nativeList small { flex-basis: 100%; }
+}
 .card button, .active { padding: 6px 12px; font-size: 12px; }
 .active { color: var(--green); }
 .active::before { content: ''; width: 6px; height: 6px; background: currentColor; border-radius: 50%; box-shadow: 0 0 9px currentColor; }
@@ -124,7 +149,7 @@ input[type=checkbox] { width: auto; vertical-align: middle; accent-color: var(--
   body { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); }
   aside { flex-direction: row; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
   .brand { font-size: 15px; gap: 7px; letter-spacing: 0; padding: 0; }
-  .brand small, .version { display: none; }
+  .brand small { display: none; }
   .brand .logo { width: 32px; height: 32px; border-radius: 10px; }
   nav { display: flex; margin: 0 auto; }
   nav button { font-size: 13px; padding: 8px 10px; gap: 6px; margin: 0; }

@@ -1,10 +1,14 @@
+export type Protocol = 'chat' | 'anthropic' | 'responses';
+
 export interface Profile {
   base: string;
   model: string;
   key: string;
+  protocol?: Protocol;
+  maxOutputTokens?: number;
 }
 
-export function normalizeBase(input: string): string {
+export function normalizeBase(input: string, protocol: Protocol = 'chat'): string {
   let url: URL;
   try {
     url = new URL(input.trim());
@@ -18,24 +22,44 @@ export function normalizeBase(input: string): string {
   if (url.username || url.password || /[?#]/.test(url.href)) {
     throw new Error('请去掉 URL 中的登录信息、查询参数和片段。');
   }
-  return url.href.replace(/\/+$/, '').replace(/\/chat\/completions$/, '');
+  const base = url.href.replace(/\/+$/, '');
+  const suffix = protocol === 'anthropic' ? '/messages' : protocol === 'responses' ? '/responses' : '/chat/completions';
+  if (base.endsWith(suffix)) return base.slice(0, -suffix.length);
+  if (/\/(?:chat\/completions|responses|messages)$/.test(base)) throw new Error('接口路径与所选协议不一致。');
+  if (url.pathname === '/' && ['api.openai.com', 'api.anthropic.com'].includes(url.hostname)) return base + '/v1';
+  return base;
 }
 
 export function makeProfile(previous: Profile | undefined, input: Profile, forget: boolean): Profile {
-  const base = normalizeBase(input.base);
+  const protocol = input.protocol ?? 'chat';
+  if (!['chat', 'anthropic', 'responses'].includes(protocol)) throw new Error('请选择受支持的接口协议。');
+  const base = normalizeBase(input.base, protocol);
   const model = input.model.trim();
   if (!model) throw new Error('请填写模型 ID。');
   // Never forward a saved key to a different endpoint, even on the same host.
   const retained = previous?.base === base ? previous.key : '';
   const key = forget ? '' : input.key.trim() || retained;
   if (key && !/^[\x21-\x7e]+$/.test(key)) throw new Error('API Key 包含无效字符。');
-  return { base, model, key };
+  const maxOutputTokens = protocol === 'chat' ? undefined : input.maxOutputTokens;
+  if (maxOutputTokens !== undefined && (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1)) {
+    throw new Error('最大输出 Token 必须为正整数。');
+  }
+  return { base, model, key, protocol, maxOutputTokens };
+}
+
+export function providerHeaders(profile: Profile): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (profile.protocol === 'anthropic') {
+    headers['anthropic-version'] = '2023-06-01';
+    if (profile.key) headers['x-api-key'] = profile.key;
+  } else if (profile.key) headers.Authorization = `Bearer ${profile.key}`;
+  return headers;
 }
 
 export async function listModels(profile: Profile, signal: AbortSignal): Promise<string[]> {
-  const headers: Record<string, string> = {};
-  if (profile.key) headers.Authorization = `Bearer ${profile.key}`;
-  const response = await fetch(profile.base + '/models', { headers, signal, redirect: 'error' });
+  const response = await fetch(profile.base + '/models', {
+    headers: providerHeaders(profile), signal, redirect: 'error'
+  });
   if (!response.ok) {
     await response.body?.cancel();
     const hints: Record<number, string> = {

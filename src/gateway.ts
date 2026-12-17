@@ -1,9 +1,12 @@
 import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
 import * as http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { normalizeBase, Profile } from './client';
+import { makeProfile, Profile, providerHeaders } from './client';
+import { adaptRequest, UnsupportedRequest } from './requests';
+import { adaptReply } from './replies';
 
 export type Traffic = 'catalog' | 'request' | 'success' | 'failed' | 'modelUnavailable';
 
@@ -26,7 +29,7 @@ export async function startGateway(profiles: Profile[], notify: (event: Traffic,
     const model = p.model.trim();
     if (!model || /[,\s\x00-\x1f]/.test(model)) throw new Error('原生模型 ID 不能为空或包含逗号、空格。');
     if (routes.has(model)) throw new Error(`模型 ID 重复：${model}，请只选择一个同名渠道。`);
-    routes.set(model, { model, base: normalizeBase(p.base), key: p.key });
+    routes.set(model, makeProfile(undefined, p, false));
   }
   const models = [...routes.keys()];
   if (!models.length) throw new Error('请先选择模型。');
@@ -68,6 +71,12 @@ export async function startGateway(profiles: Profile[], notify: (event: Traffic,
     }
     if (!Array.isArray(request.messages)) return fail(res, 400, 'Missing messages');
 
+    let outgoing: ReturnType<typeof adaptRequest>;
+    try { outgoing = adaptRequest(profile, request, body); }
+    catch (error) {
+      notify('failed', 400);
+      return fail(res, 400, error instanceof UnsupportedRequest ? error.message : 'Invalid request for selected protocol');
+    }
     const controller = new AbortController();
     pending.add(controller);
     let timedOut = false;
@@ -75,12 +84,9 @@ export async function startGateway(profiles: Profile[], notify: (event: Traffic,
     res.on('close', () => { if (!res.writableFinished) controller.abort(); });
     notify('request');
     try {
-      // Pass through tool_calls, tool results and SSE frames without executing
-      // tools here. Only the provider's own Authorization header goes upstream.
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (profile.key) headers.Authorization = `Bearer ${profile.key}`;
-      const upstream = await fetch(profile.base + '/chat/completions', {
-        method: 'POST', headers, body, redirect: 'error', signal: controller.signal
+      const upstream = await fetch(profile.base + outgoing.path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...providerHeaders(profile) },
+        body: outgoing.body, redirect: 'error', signal: controller.signal
       });
       if (!upstream.ok || !upstream.body) {
         const status = upstream.ok ? 502 : upstream.status;
@@ -88,17 +94,31 @@ export async function startGateway(profiles: Profile[], notify: (event: Traffic,
         notify('failed', status);
         return fail(res, status, `Model provider returned HTTP ${status}. Check your endpoint, key and model.`);
       }
-      res.writeHead(200, {
-        'Content-Type': upstream.headers.get('content-type') || (request.stream ? 'text/event-stream' : 'application/json'),
-        'Cache-Control': 'no-store'
-      });
-      await pipeline(Readable.fromWeb(upstream.body), res);
+      if (profile.protocol === 'anthropic' || profile.protocol === 'responses') {
+        const reply = await adaptReply(profile.protocol, request, upstream);
+        if (Symbol.asyncIterator in reply) {
+          // Delay sending the status until the first valid frame. If conversion
+          // fails later, terminate the stream without a misleading [DONE].
+          res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          for await (const frame of reply) {
+            if (!res.write(frame)) await once(res, 'drain', { signal: controller.signal });
+          }
+          res.end();
+        } else json(res, 200, reply);
+      } else {
+        res.writeHead(200, {
+          'Content-Type': upstream.headers.get('content-type') || (request.stream ? 'text/event-stream' : 'application/json'),
+          'Cache-Control': 'no-store'
+        });
+        await pipeline(Readable.fromWeb(upstream.body), res);
+      }
       notify('success');
     } catch {
       if (controller.signal.aborted && !timedOut) return;
       const code = timedOut ? 504 : 502;
       notify('failed', code);
-      fail(res, code, 'Model gateway request failed or timed out');
+      fail(res, code, timedOut ? 'Model request timed out' : 'Model gateway request failed. Check endpoint and protocol.');
     } finally {
       pending.delete(controller);
       clearTimeout(timer);

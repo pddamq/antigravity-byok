@@ -20,7 +20,6 @@ function dashboard(logo: string) {
       <button id="history">${icon('history')}找回对话</button>
       <button data-page="guide">${icon('book')}使用指南</button>
     </nav>
-    <small class="version">安眠曲 &nbsp; / &nbsp; v0.6.0</small>
   </aside>
   <main class="workspace"><div class="wrap">
     <header class="hero">
@@ -28,6 +27,16 @@ function dashboard(logo: string) {
       <h1>原生 Agent 网关</h1>
       <p>在当前工作区使用自己的 API。</p>
     </header>
+    <section class="updates" aria-label="GitHub 版本更新">
+      <div class="row">
+        <small id="version">安眠曲</small>
+        <button type="button" id="checkUpdate">${icon('refresh')}检查更新</button>
+        <button type="button" id="releases">GitHub 发布页 ↗</button>
+      </div>
+      <small id="updateStatus" role="status"></small>
+      <button type="button" class="primary" id="downloadUpdate" hidden>下载新版 VSIX ↗</button>
+      <label><input type="checkbox" id="autoUpdate"> 每天自动检查 GitHub 更新</label>
+    </section>
     <section class="surface native" id="native">
       <div class="sectionTitle"><h2 id="switchTitle">本次使用自定义 API</h2>
         <button id="gatewaySwitch" type="button" role="switch" aria-checked="false" aria-labelledby="switchTitle" aria-describedby="nativeStatus" disabled></button>
@@ -35,22 +44,33 @@ function dashboard(logo: string) {
       <small id="nativeStatus" role="status">请先保存一个模型</small>
       <p id="nativeHint" hidden>勾选模型后打开开关，原生 Agent 面板会刷新。首个勾选的模型也用于辅助任务。</p>
       <div id="nativeList"></div>
+      <div id="probeProgress" hidden><small id="probeInfo" role="status"></small><button id="cancelProbe" type="button">取消检测</button></div>
     </section>
     <footer id="status" role="status"></footer>
     <section id="library">
       <div id="catalog" hidden>
         <div class="sectionTitle"><h2>我的模型</h2><button id="add" class="primary">${icon('plus')}添加模型</button></div>
+        <p class="probeHint">检测会发送最多两次可能计费的模拟请求。不会执行真实工具或发送项目内容。</p>
         <div id="cards"></div>
       </div>
       <form id="settings" class="surface">
-        <div class="sectionTitle"><h2 id="formTitle">连接第一个模型</h2><small>Chat Completions</small></div>
+        <div class="sectionTitle"><h2 id="formTitle">连接第一个模型</h2></div>
         <div class="presets">
           <button type="button" id="openai" data-base="https://api.openai.com/v1">OpenAI</button>
+          <button type="button" id="openaiResponses" data-protocol="responses" data-base="https://api.openai.com/v1">Responses</button>
+          <button type="button" id="anthropic" data-protocol="anthropic" data-base="https://api.anthropic.com/v1">Anthropic</button>
           <button type="button" data-base="https://api.deepseek.com/v1">DeepSeek</button>
           <button type="button" data-base="https://openrouter.ai/api/v1">OpenRouter</button>
           <button type="button" id="ollama" data-base="http://127.0.0.1:11434/v1">Ollama</button>
           <button type="button" data-base="">自定义</button>
         </div>
+        <label for="protocol">接口协议 <small>Protocol</small></label>
+        <select id="protocol">
+          <option value="chat">OpenAI Chat Completions</option>
+          <option value="responses">OpenAI Responses API</option>
+          <option value="anthropic">Anthropic Messages</option>
+        </select>
+        <small id="protocolHint"></small>
         <div class="fields">
           <div><label for="base">接口地址 <small>Base URL</small></label>
             <input id="base" type="url" autocomplete="off" placeholder="https://api.example.com/v1" required></div>
@@ -62,6 +82,10 @@ function dashboard(logo: string) {
         <div class="row"><input id="model" placeholder="手动输入，或获取模型列表" required>
           <button type="button" id="fetch">${icon('refresh')}获取列表</button></div>
         <select id="models" aria-label="可用模型列表" hidden></select>
+        <div id="limitRow" hidden>
+          <label for="limit">最大输出 Token <small>可选</small></label>
+          <input id="limit" type="number" min="1" step="1">
+        </div>
         <div class="actions"><small>${icon('shield')}密钥由编辑器加密保存</small>
           <button type="button" id="cancel">取消</button>
           <button type="submit" class="primary" id="save">保存并设为默认 ${icon('arrow')}</button></div>
@@ -69,8 +93,9 @@ function dashboard(logo: string) {
     </section>
     <section id="guide" class="surface" hidden>
       <h2>快速上手</h2>
-      <h3>01　连接服务</h3><p>选择预设或填写兼容 OpenAI Chat Completions 的 Base URL。远程接口使用 HTTPS，本机 Ollama 可用 http://127.0.0.1:11434/v1。</p>
+      <h3>01　连接服务</h3><p>按服务商接口选择 Chat Completions、Responses 或 Anthropic Messages。填入包含版本号的 Base URL，例如 https://api.anthropic.com/v1。中转服务请按实际协议选择，不要只看模型名。</p>
       <h3>02　选择模型</h3><p>填写密钥，点击「获取列表」或直接输入模型 ID，保存后勾选要提供给原生 Agent 的模型。默认模型会预先勾选。</p>
+      <h3>能力检测</h3><p>「获取列表」只检查目录。「检测能力」会验证流式响应、函数参数和结果回传。通过结果缓存 24 小时，其他结果缓存 10 分钟，可手动重新检测。首包指收到首个正文或工具片段的耗时。平均速率包含请求等待时间，仅在上游返回用量时显示。</p>
       <h3>03　原对话续聊</h3><p>等任务完成后切换。安眠曲会尝试在原生面板重开当前会话。若旧模型不可用，在原对话中选择新模型；若面板为空，点「找回对话」按标题或 ID 选择。继续发送会让新服务收到已有上下文。</p>
       <h3>04　恢复默认</h3><p>关闭开关后自动恢复工作区原来的后端地址。启用期间不要提交设置中的临时 antigravity.serverUrl。要更换接口，请关闭开关、修改配置再开启。</p>
     </section>

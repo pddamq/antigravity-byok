@@ -24,7 +24,8 @@ export async function readLibrary(context: ExtensionContext): Promise<Library> {
 }
 
 export function sameEntry(a?: Entry, b?: Entry) {
-  return a?.id === b?.id && a?.model === b?.model && a?.base === b?.base && a?.key === b?.key;
+  return a?.id === b?.id && a?.model === b?.model && a?.base === b?.base && a?.key === b?.key
+    && (a?.protocol ?? 'chat') === (b?.protocol ?? 'chat') && a?.maxOutputTokens === b?.maxOutputTokens;
 }
 
 // SecretStorage has no compare-and-swap. Serialize read/modify/write across

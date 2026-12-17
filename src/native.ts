@@ -161,7 +161,8 @@ export class NativeSession {
     }
   }
 
-  async start(profiles: (Profile & { id: string })[], checkCurrent?: () => Promise<void>) {
+  async start(profiles: (Profile & { id: string })[], checkCurrent?: () => Promise<void>,
+    preflight?: (detail: string, signal: AbortSignal) => Promise<boolean>) {
     if (this.closed || this.controller || this.stopping) return;
     if (!profiles.length) throw new Error('请先选择至少一个模型。');
     if (!vscode.workspace.isTrusted) throw new Error('请先确认工作区可信，再启用网关。');
@@ -173,9 +174,10 @@ export class NativeSession {
     if (!config().inspect('serverUrl')) throw new Error('当前 IDE 缺少 Antigravity 后端地址设置，请更新反重力。');
     const controller = this.controller = new AbortController();
     this.changed();
-    const endpoints = profiles.map(p => `${p.model} → ${p.base}`).join('\n');
+    const endpoints = profiles.map(p => `${p.model} (${p.protocol ?? 'chat'}) → ${p.base}`).join('\n');
     try {
-      const accepted = await this.confirm(`将切换后端并尝试继续当前对话。续聊时，已有上下文、代码和工具结果可能发往以下接口并产生费用。请先结束当前任务。关闭后恢复工作区原后端。\n\n${endpoints}`);
+      const detail = `将切换后端并尝试继续当前对话。续聊时，已有上下文、代码和工具结果可能发往以下接口并产生费用。请先结束当前任务。关闭后恢复工作区原后端。\n\n${endpoints}`;
+      const accepted = preflight ? await preflight(detail, controller.signal) : await this.confirm(detail);
       if (controller.signal.aborted) return;
       if (!accepted) { this.controller = undefined; this.changed(); return; }
       const work = this.connect(profiles, folders.map(folder => folder.uri.fsPath), controller.signal, checkCurrent);
