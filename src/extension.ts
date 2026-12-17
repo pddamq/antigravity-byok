@@ -11,8 +11,10 @@ type Action = Change
   | { type: 'nativeStop' }
   | { type: 'ready' };
 
-class GatewayController {
+class GatewayController implements vscode.WebviewViewProvider {
   private panel?: vscode.WebviewPanel;
+  private readonly views = new Set<vscode.Webview>();
+  private requester?: vscode.Webview;
   private request?: AbortController;
   private busy?: Action['type'];
   private readonly native: NativeSession;
@@ -27,20 +29,20 @@ class GatewayController {
   }
 
   private post(type: string, data: unknown) {
-    void this.panel?.webview.postMessage({ type, data });
+    for (const web of this.views) void web.postMessage({ type, data });
   }
 
   private updateNative() {
     const state = this.native.state;
-    const icon = state.starting ? 'loading~spin' : state.running ? 'radio-tower' : 'moon';
-    this.status.text = `$(${icon}) 安眠曲${state.running ? ' · 已启动' : ''}`;
+    const icon = state.stopping || state.starting ? 'loading~spin' : state.running ? 'radio-tower' : 'moon';
+    this.status.text = `$(${icon}) 安眠曲${state.running ? (state.discovered ? ' · 已连接' : ' · 待连接') : ''}`;
     this.status.tooltip = `${state.info} · 点击管理 API`;
     this.post('native', state);
   }
 
   async startNative(ids?: string[]) {
     if (this.busy) throw new Error('请等待当前操作完成后启动。');
-    if (this.native.state.running || this.native.state.starting) return this.dashboard();
+    if (this.native.state.running || this.native.state.starting || this.native.state.stopping) return this.dashboard();
     const { entries, active } = this.library;
     const selected = ids ?? (active ? [active] : []);
     const profiles = selected.map(id => {
@@ -52,7 +54,19 @@ class GatewayController {
     await this.native.start(profiles, () => this.checkCurrent(profiles));
   }
 
-  stopNative() { this.native.stop(); }
+  async stopNative() {
+    try { await this.native.stop(); }
+    catch { void vscode.window.showErrorMessage(this.native.state.info); }
+  }
+
+  async restore() {
+    try { await this.native.restore(); }
+    catch { void vscode.window.showWarningMessage('安眠曲未能恢复工作区设置，请检查 antigravity.serverUrl。'); }
+  }
+
+  onBackendChange() { return this.native.onBackendChange(); }
+
+  resolveWebviewView(view: vscode.WebviewView) { this.bind(view); }
 
   dashboard() {
     if (this.panel) return this.panel.reveal();
@@ -62,19 +76,30 @@ class GatewayController {
     });
     this.panel = panel;
     panel.iconPath = vscode.Uri.joinPath(media, 'moon.svg');
-    const listener = panel.webview.onDidReceiveMessage((action: Action) => this.handle(action));
-    panel.onDidDispose(() => {
-      listener.dispose();
-      this.panel = undefined;
-      this.request?.abort();
-    });
-    panel.webview.html = render(panel.webview, media, randomBytes(18).toString('hex'));
+    this.bind(panel);
   }
 
-  private sync(library = this.library) {
+  private bind(view: vscode.WebviewView | vscode.WebviewPanel) {
+    const media = vscode.Uri.joinPath(this.context.extensionUri, 'media');
+    const web = view.webview;
+    this.views.add(web);
+    web.options = { enableScripts: true, localResourceRoots: [media] };
+    const listener = web.onDidReceiveMessage((action: Action) => this.handle(action, web));
+    view.onDidDispose(() => {
+      listener.dispose();
+      this.views.delete(web);
+      if (view === this.panel) this.panel = undefined;
+      if (web === this.requester) this.request?.abort();
+    });
+    web.html = render(web, media, randomBytes(18).toString('hex'));
+  }
+
+  private sync(library = this.library, target?: vscode.Webview) {
     this.library = library;
     const profiles = library.entries.map(({ id, base, model, key }) => ({ id, base, model, hasKey: !!key }));
-    this.post('state', { active: library.active, profiles });
+    const data = { active: library.active, profiles };
+    if (target) void target.postMessage({ type: 'state', data });
+    else this.post('state', data);
   }
 
   private async checkCurrent(profiles: Entry[]) {
@@ -85,11 +110,11 @@ class GatewayController {
     }
   }
 
-  private async handle(action: Action) {
+  private async handle(action: Action, web: vscode.Webview) {
     if (action.type === 'ready') {
-      this.sync();
-      this.updateNative();
-      this.post('busy', this.busy);
+      this.sync(this.library, web);
+      void web.postMessage({ type: 'native', data: this.native.state });
+      void web.postMessage({ type: 'busy', data: this.busy });
       return;
     }
     if (action.type === 'nativeStop') return this.stopNative();
@@ -102,19 +127,22 @@ class GatewayController {
     let timeout: NodeJS.Timeout | undefined;
     let expired = false;
     this.busy = action.type;
-    this.post('busy', this.busy);
+    for (const target of this.views) {
+      void target.postMessage({ type: 'busy', data: target === web ? this.busy : 'other' });
+    }
     try {
       const entry = this.library.entries.find(p => p.id === action.id);
       if (action.id && !entry) throw new Error('配置已变更，请重新选择模型。');
-      if (this.native.state.running || this.native.state.starting) throw new Error('请先停止网关再修改配置。');
+      if (this.native.state.running || this.native.state.starting || this.native.state.stopping) throw new Error('请先关闭自定义 API 再修改配置。');
       if (action.type === 'models') {
+        this.requester = web;
         this.request = new AbortController();
         if (entry) await this.checkCurrent([entry]);
         const draft = makeProfile(entry, { ...action.profile, model: 'list' }, action.forget);
         timeout = setTimeout(() => { expired = true; this.request?.abort(); }, 20000);
         const start = Date.now();
         const ids = await listModels(draft, this.request.signal);
-        this.post('models', { ids, elapsed: Date.now() - start });
+        void web.postMessage({ type: 'models', data: { ids, elapsed: Date.now() - start } });
       } else {
         const result = await updateLibrary(this.context, action, entry);
         this.sync(result.library);
@@ -128,18 +156,28 @@ class GatewayController {
       this.post('error', message);
     } finally {
       clearTimeout(timeout);
+      this.requester = undefined;
       this.request = undefined;
       this.busy = undefined;
       this.post('busy', null);
     }
   }
 
-  dispose() { this.native.dispose(); this.request?.abort(); this.panel?.dispose(); this.status.dispose(); }
+  dispose() { this.request?.abort(); this.panel?.dispose(); this.status.dispose(); return this.native.dispose(); }
 }
 
+let current: GatewayController | undefined;
+
 export async function activate(context: vscode.ExtensionContext) {
-  const controller = new GatewayController(context, await readLibrary(context));
-  context.subscriptions.push(controller,
+  const controller = current = new GatewayController(context, await readLibrary(context));
+  await controller.restore();
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration(event => {
+      if (event.affectsConfiguration('antigravity.serverUrl')) {
+        void controller.onBackendChange().catch(() => vscode.window.showWarningMessage('请检查工作区 antigravity.serverUrl。'));
+      }
+    }),
+    vscode.window.registerWebviewViewProvider('orbit.gateway', controller, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.commands.registerCommand('orbit.dashboard', () => controller.dashboard()),
     vscode.commands.registerCommand('orbit.nativeStart', async () => {
       try { await controller.startNative(); }
@@ -147,4 +185,10 @@ export async function activate(context: vscode.ExtensionContext) {
     }),
     vscode.commands.registerCommand('orbit.nativeStop', () => controller.stopNative())
   );
+}
+
+export async function deactivate() {
+  const controller = current;
+  current = undefined;
+  await controller?.dispose();
 }

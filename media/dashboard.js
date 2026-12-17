@@ -8,15 +8,18 @@ let native = { running: false, starting: false, ids: [], info: '未启动', requ
 let selected = new Set();
 
 function renderNative() {
-  const locked = native.running || native.starting;
-  $('native').hidden = !profiles.length || (!locked && (!$('settings').hidden || $('library').hidden));
-  $('nativeBadge').hidden = !native.running;
-  $('nativeStart').hidden = locked;
-  $('nativeStop').hidden = !locked;
-  $('nativeStop').textContent = native.starting ? '取消启动' : '停止网关';
-  $('nativeStart').disabled = !!busy || locked || !selected.size;
-  $('nativeStatus').textContent = native.starting ? '准备启动…' : native.info +
-    (native.running ? ` · ${native.requests} 次转发 · 请保持主窗口开启` : '');
+  const locked = native.running || native.starting || native.stopping;
+  const toggle = $('gatewaySwitch');
+  const editingProfile = !$('settings').hidden;
+  toggle.disabled = !!native.stopping || (!locked && (!!busy || !selected.size || editingProfile));
+  toggle.setAttribute('aria-checked', String(!!(native.running || native.starting)));
+  toggle.title = native.starting ? '取消启动' : native.running ? '关闭自定义 API' : '启用自定义 API';
+  $('nativeHint').hidden = locked || !profiles.length || editingProfile;
+  $('nativeList').hidden = !locked && (!profiles.length || editingProfile);
+  $('nativeStatus').textContent = native.stopping ? '正在恢复原设置…' : native.starting ? '正在连接本机服务…' :
+    native.running ? `${native.info} · ${native.requests} 次转发` :
+    !profiles.length ? '请先保存一个模型' : editingProfile ? '请先保存或取消编辑' :
+    !selected.size ? '请选择至少一个模型' : native.info;
   const first = selected.values().next().value;
   for (const input of $('nativeList').querySelectorAll('input')) {
     input.disabled = locked;
@@ -48,8 +51,11 @@ function nativeList() {
   renderNative();
 }
 
-$('nativeStart').onclick = () => { status(); post('nativeStart', { ids: [...selected] }); };
-$('nativeStop').onclick = () => post('nativeStop');
+$('gatewaySwitch').onclick = () => {
+  status();
+  if (native.running || native.starting) post('nativeStop');
+  else post('nativeStart', { ids: [...selected] });
+};
 
 function status(text = '', error = false) {
   $('status').textContent = text;
@@ -162,7 +168,10 @@ window.addEventListener('message', ({ data: { type, data } }) => {
       showCards();
       showForm(!profiles.length);
       nativeList();
-      if (busy === 'save') status('已保存，点击「启动原生窗口」接入 Antigravity。');
+      if (busy === 'save') {
+        status('已保存。打开上方开关即可在当前工作区使用。');
+        $('native').scrollIntoView?.({ block: 'nearest' });
+      }
       break;
     }
     case 'native': {

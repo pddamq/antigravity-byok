@@ -5,7 +5,6 @@ const paths = {
   book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
   star: 'M10 3Q11 11 19 12Q11 13 10 21Q9 13 1 12Q9 11 10 3ZM19 2v6m-3-3h6',
   plus: 'M12 5v14M5 12h14',
-  bolt: 'M14 2 4 14h7l-1 8 10-12h-7z',
   shield: 'M12 2 3 6v5q0 7 9 11 9-4 9-11V6ZM8 12l3 3 5-6',
   arrow: 'M5 12h14m-6-6 6 6-6 6',
   refresh: 'M20 10a8 8 0 1 0-1 7M20 4v6h-6',
@@ -19,23 +18,23 @@ function dashboard(logo: string) {
       <button data-page="library" aria-current="page">${icon('grid')}模型管理</button>
       <button data-page="guide">${icon('book')}使用指南</button>
     </nav>
-    <small class="version">安眠曲 &nbsp; / &nbsp; v0.4.0</small>
+    <small class="version">安眠曲 &nbsp; / &nbsp; v0.5.0</small>
   </aside>
   <main class="workspace"><div class="wrap">
     <header class="hero">
       <div class="eyebrow">${icon('star')} LULLABY &nbsp; / &nbsp; CONSOLE</div>
       <h1>原生 Agent 网关</h1>
-      <p>选择模型，用自己的 API 启动反重力。</p>
+      <p>在当前工作区使用自己的 API。</p>
     </header>
-    <section class="surface native" id="native" hidden>
-      <div class="sectionTitle"><h2>Antigravity 原生窗口</h2><span class="active" id="nativeBadge" hidden>运行中</span></div>
-      <p>勾选要出现在新窗口里的模型。第一个勾选的模型也用于辅助任务。</p>
-      <div id="nativeList"></div>
-      <div class="actions"><small id="nativeStatus" role="status">未启动</small>
-        <button id="nativeStart" class="primary">${icon('bolt')}启动原生窗口</button>
-        <button id="nativeStop" hidden>停止网关</button>
+    <section class="surface native" id="native">
+      <div class="sectionTitle"><h2 id="switchTitle">本次使用自定义 API</h2>
+        <button id="gatewaySwitch" type="button" role="switch" aria-checked="false" aria-labelledby="switchTitle" aria-describedby="nativeStatus" disabled></button>
       </div>
+      <small id="nativeStatus" role="status">请先保存一个模型</small>
+      <p id="nativeHint" hidden>勾选模型后打开开关，原生 Agent 面板会刷新。首个勾选的模型也用于辅助任务。</p>
+      <div id="nativeList"></div>
     </section>
+    <footer id="status" role="status"></footer>
     <section id="library">
       <div id="catalog" hidden>
         <div class="sectionTitle"><h2>我的模型</h2><button id="add" class="primary">${icon('plus')}添加模型</button></div>
@@ -70,10 +69,9 @@ function dashboard(logo: string) {
       <h2>快速上手</h2>
       <h3>01　连接服务</h3><p>选择预设或填写兼容 OpenAI Chat Completions 的 Base URL。远程接口使用 HTTPS，本机 Ollama 可用 http://127.0.0.1:11434/v1。</p>
       <h3>02　选择模型</h3><p>填写密钥，点击「获取列表」或直接输入模型 ID，保存后勾选要提供给原生 Agent 的模型。默认模型会预先勾选。</p>
-      <h3>03　使用原生 Agent</h3><p>勾选模型，点击「启动原生窗口」。保持主窗口开启，在新窗口中使用 Antigravity 原生模型选择器。模型需支持流式工具调用。关闭新窗口后网关自动停止。</p>
-      <h3>04　更换接口</h3><p>先保存工作并退出原生窗口，再编辑接口并重新启动。点击「停止网关」只会断开转发，不会关闭编辑器。</p>
+      <h3>03　打开开关</h3><p>先结束正在进行的任务。打开「本次使用自定义 API」，确认后在当前窗口的原生 Agent 面板新建对话并选择模型。无需重开 IDE。</p>
+      <h3>04　恢复默认</h3><p>关闭开关后自动恢复工作区原来的后端地址。启用期间不要提交设置中的临时 antigravity.serverUrl。要更换接口，请关闭开关、修改配置再开启。</p>
     </section>
-    <footer id="status" role="status"></footer>
   </div></main>`;
 }
 

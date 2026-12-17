@@ -82,7 +82,12 @@ nav button[aria-current=page] { background: linear-gradient(100deg,#9275fc30,var
 #nativeList strong, #nativeList small { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 #nativeList small { margin-left: auto; }
 #nativeList .tier { flex: none; color: var(--accent); font-size: 11px; }
-#nativeStatus { color: var(--accent); }
+#nativeStatus { display: block; margin-top: 7px; color: var(--accent); }
+#gatewaySwitch { display: block; width: 46px; height: 26px; border-radius: 20px; padding: 3px; background: var(--muted); }
+#gatewaySwitch::after { content: ''; display: block; height: 18px; width: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #1913384d; }
+#gatewaySwitch[aria-checked=true] { background: #785ae1; }
+#gatewaySwitch[aria-checked=true]::after { transform: translateX(20px); }
+@media (prefers-reduced-motion:no-preference) { #gatewaySwitch::after { transition: transform .18s ease; } }
 .sectionTitle { justify-content: space-between; flex-wrap: wrap; }
 .sectionTitle small { letter-spacing: .3px; }
 .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 17px; }
@@ -140,6 +145,15 @@ input[type=checkbox] { width: auto; vertical-align: middle; accent-color: var(--
   .identity { flex-basis: calc(100% - 55px); }
 }
 @media(max-width: 365px) {
+  .hero { min-height: 98px; padding: 14px; }
+  .hero h1 { font-size: 19px; }
+  h2 { font-size: 15px; }
+  .surface { padding: 12px; }
+  .wrap { padding: 8px; }
+  .native, #library, #guide { margin-top: 12px; }
+  #nativeList label { flex-wrap: wrap; }
+  #nativeList small { flex-basis: 100%; }
+  .card button, .active { padding: 5px 7px; }
   .eyebrow { font-size: 9px; letter-spacing: 1px; }
   #fetch { font-size: 12px; padding: 10px; }
   #fetch .icon { display: none; }

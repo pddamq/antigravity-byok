@@ -6,7 +6,8 @@
 <p align="center"><strong>Bring your own API key. Let Antigravity handle the tools.</strong></p>
 
 <p align="center">
-  <a href="#quick-start"><strong>Install and launch</strong></a> ·
+  <a href="https://github.com/pddamq/antigravity-byok/releases/download/v0.5.0/antigravity-byok-0.5.0.vsix"><strong>Download VSIX · v0.5.0</strong></a> ·
+  <a href="#quick-start">Quick start</a> ·
   <a href="#connect-a-model">Model setup</a> ·
   <a href="https://github.com/pddamq/antigravity-byok/issues">Issues</a> ·
   <a href="https://github.com/pddamq/antigravity-byok/blob/main/README.zh-CN.md">简体中文</a>
@@ -18,31 +19,36 @@
   <img alt="Native mode tested on Windows" src="https://img.shields.io/badge/tested_on-Windows-52526e?style=flat-square">
 </p>
 
-**Lullaby is a local model gateway for Antigravity IDE.** Save an endpoint, API key and model ID, then choose that model in a separate Antigravity window. Your provider runs inference. Antigravity handles the conversation, tool calls and permission prompts.
+**Lullaby is a local model gateway for Antigravity IDE.** Click the moon in the Activity Bar, save your endpoint, API key and model ID, then enable your API in the current window. Antigravity handles the conversation, tool calls and permission prompts.
 
 > [!IMPORTANT]
-> **v0.4.0 is a gateway only.** Lullaby manages API connections and forwards requests. Use Antigravity's native Agent in the new window for all conversations. The legacy v0.2.0 package has no gateway. The UI is in Chinese; the instructions below include the exact labels.
+> **v0.5.0 switches the current workspace without opening another IDE.** Switching refreshes the native Agent panel. Finish ongoing tasks first, then start a fresh conversation. It does not migrate an in-flight response. The UI is in Chinese; the instructions below include the exact labels.
 
 ## What the gateway does
 
 - **Manage providers.** Each model can use its own base URL and key. Fetch a catalog or enter a model ID manually.
 - **Route by model ID.** Select the models to expose. The first model you check handles auxiliary tasks. Unknown IDs never fall back to a different provider.
-- **Launch a native window.** The new window uses separate IDE settings but opens the same local project. Edits affect your actual files. Your original window keeps its sign-in and settings.
+- **Switch in place.** The switch starts a local `agy` backend and restores the previous backend when turned off. Global sign-in settings and other workspaces stay unchanged.
 
 ## Quick start
 
 ### 1. Install the gateway
 
-If you have `安眠曲-0.4.0.vsix`, install it directly. To build from source, install Git and Node.js 22, then run:
+[Download the v0.5.0 VSIX](https://github.com/pddamq/antigravity-byok/releases/download/v0.5.0/antigravity-byok-0.5.0.vsix). No build tools are needed to install it.
+
+<details>
+<summary>Build v0.5.0 from source with Git and Node.js 22</summary>
 
 ```sh
-git clone https://github.com/pddamq/antigravity-byok.git
+git clone --branch v0.5.0 --depth 1 https://github.com/pddamq/antigravity-byok.git
 cd antigravity-byok
 npm ci
 npm run package
 ```
 
-In Antigravity IDE, press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>, run `Extensions: Install from VSIX...` and select the file. Click **安眠曲** in the bottom status bar, or run `安眠曲: 打开模型控制台` from the Command Palette. The extension ID is unchanged so upgrades retain saved profiles.
+</details>
+
+In Antigravity IDE, choose **Extensions → ⋯ → Install from VSIX...** and select the file. Open a local project and click the **moon** in the Activity Bar. The moon in the Agent title bar and **安眠曲** in the status bar also open the full dashboard. Upgrades retain saved profiles.
 
 ### 2. Save a model
 
@@ -50,13 +56,13 @@ Pick a preset or [enter a custom endpoint](#connect-a-model). Add your key, clic
 
 ### 3. Verify a tool call
 
-Check the models you want, review the **辅助任务** (auxiliary tasks) label, and click **启动原生窗口** (launch native window). Leave the original window open. In the new window, start an Antigravity conversation, select a model and try this read-only task:
+Check the models you want, review the **辅助任务** (auxiliary tasks) label and turn on **本次使用自定义 API** (use custom API for this session). Confirm the endpoints. When the status bar shows **已连接** (connected), start a new conversation in the current Agent panel, select your model and try this read-only task:
 
 > Read this project's package.json. Tell me which commands run the tests and build the extension. Don't run any commands or change any files.
 
 In this repository, look for a file read in the Agent's activity and `npm test` and `npm run package` in the answer. **A model appearing in the picker verifies discovery. A file read followed by an answer verifies a tool round trip.**
 
-Save your work and exit the new instance when you're done. **停止网关** (stop gateway) in the original window cuts off forwarding without closing the editor. Close the old native window before changing the model selection and launching again.
+Turn the switch off to restore the previous backend or edit your model selection. The switch temporarily sets `antigravity.serverUrl` in workspace settings to a loopback URL, never a provider key. Do not commit this temporary setting. After an unexpected exit, the extension attempts to restore it the next time you open that workspace.
 
 ## Connect a model
 
@@ -74,14 +80,14 @@ Lullaby uses [Antigravity's gateway configuration](https://docs.cloud.google.com
 2. **The model** requests `read_file`. Antigravity applies its permission settings and reads the file.
 3. **The gateway** sends the tool result back to that model and streams the reply to the native panel.
 
-The gateway listens on `127.0.0.1` only. The new instance gets a temporary credential. The original extension keeps provider keys in the editor's `SecretStorage`. **A local gateway doesn't make remote inference local.** Your provider may receive prompts, code, context and tool results, and may bill your account.
+The gateway listens on `127.0.0.1` only. The background `agy` service gets a temporary credential. The extension keeps provider keys in the editor's `SecretStorage`. **A local gateway doesn't make remote inference local.** Your provider may receive prompts, code, context and tool results, and may bill your account.
 
 ## Troubleshooting
 
 <details>
-<summary><strong>Why can't I find the native launch button?</strong></summary>
+<summary><strong>Why is the switch unavailable?</strong></summary>
 
-Save at least one model and return to **模型管理** (model management). Use a trusted local workspace in the standalone Antigravity IDE. Launch from the original window, not a remote session or an existing gateway window. Administrator gateway settings take precedence.
+Save and check at least one model. Use a trusted local folder with a native extension that supports `antigravity.serverUrl` and `agy` installed under `~/.gemini/bin`. Remote workspaces and backends pinned by `ANTIGRAVITY_SERVER_URL` are not supported. Administrator gateway settings take precedence.
 
 </details>
 
@@ -93,9 +99,9 @@ Discovery calls `GET /models`; inference calls `POST /chat/completions`. For `40
 </details>
 
 <details>
-<summary><strong>Why keep the original window open?</strong></summary>
+<summary><strong>How do I switch back?</strong></summary>
 
-The gateway runs in the original window's extension host. Closing the dashboard tab is fine, but closing or reloading the original window interrupts forwarding. Antigravity manages conversation history and tool permissions.
+Turn off the switch. The Agent panel refreshes. If recovery fails, restore the previous `antigravity.serverUrl` workspace value manually. Closing the dashboard alone does not stop the gateway.
 
 </details>
 

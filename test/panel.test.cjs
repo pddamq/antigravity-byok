@@ -4,7 +4,7 @@ const { JSDOM } = require('jsdom');
 const { readFileSync } = require('node:fs');
 const Module = require('node:module');
 
-async function setup(t, previous, shared) {
+async function setup(t, previous, shared, initial = {}) {
   let saved = previous;
   const bar = { show() { this.visible = true; }, dispose() { this.visible = false; } };
   const commands = {};
@@ -27,13 +27,29 @@ async function setup(t, previous, shared) {
       const win = views[name] = new JSDOM(webview.html, { runScripts: 'outside-only' }).window;
       t.after(() => win.close());
       win.acquireVsCodeApi = () => ({ postMessage: message => pending.push(handle(message)) });
-      win.eval(readFileSync(`media/${name}.js`, 'utf8'));
+      win.eval(readFileSync('media/dashboard.js', 'utf8'));
       return id => win.document.getElementById(id);
     } };
   }
   const dashboard = view('dashboard');
+  const sidebar = view('sidebar');
+  const state = new Map();
+  if (initial.binding) state.set('lullaby.workspaceHub', initial.binding);
+  const writes = [];
+  let url = initial.url;
+  const configuration = {
+    inspect: () => ({ workspaceValue: url }), get: () => url,
+    update: async (key, value, target) => {
+      assert.equal(key, 'serverUrl');
+      assert.equal(target, 2);
+      writes.push(value);
+      url = value;
+    }
+  };
   const vscode = {
-    workspace: { isTrusted: true, workspaceFolders: [] },
+    ConfigurationTarget: { Workspace: 2 },
+    workspace: { isTrusted: true, workspaceFolders: [{uri:{scheme:'file',fsPath:'C:/test-workspace'}}],
+      getConfiguration: () => configuration, onDidChangeConfiguration: callback => { configuration.changed = callback; } },
     env: { appRoot: 'C:/test-app/resources/app' },
     ViewColumn: { Active: 1 },
     StatusBarAlignment: { Right: 2 },
@@ -44,7 +60,8 @@ async function setup(t, previous, shared) {
     },
     window: {
       createWebviewPanel: () => dashboard,
-      showInformationMessage: async () => '启动原生窗口',
+      registerWebviewViewProvider: (_, provider) => provider.resolveWebviewView(sidebar),
+      showInformationMessage: async () => '启用',
       createStatusBarItem: () => bar
     }
   };
@@ -63,119 +80,164 @@ async function setup(t, previous, shared) {
     return Response.json({ data: [{ id: 'alpha' }] });
   });
   await activate({
+    workspaceState: { get: key => state.get(key), update: async (key, value) => state.set(key, value) },
     extensionUri: 'file:///extension', subscriptions: [], globalStorageUri: { fsPath: 'C:/test-storage' },
     secrets: shared || { get: async () => JSON.stringify(saved), store: async (_, data) => { saved = JSON.parse(data); } }
   });
+  const side = sidebar.mount();
   commands[bar.command]();
   const dash = dashboard.mount();
   const flush = () => Promise.all(pending.splice(0));
-  return { bar, dash, flush, outbound, calls, commands, vscode, saved: () => saved };
+  return { bar, side, dash, flush, outbound, calls, commands, vscode, saved: () => saved, state, writes, configuration };
 }
 
-test('native launch uses selected IDs, separate IDE data and temporary credentials; stop releases gateway',
-  { skip: process.platform !== 'win32' }, async t => {
-    const previous = { active: 'one', entries: [
-      { id: 'one', base: 'https://example.org/v1', model: 'alpha', key: 'dummy-secret' },
-      { id: 'two', base: 'https://other.example.org/v1', model: 'beta', key: '' }
-    ] };
-    const { dash, flush, outbound, commands, vscode } = await setup(t, previous);
-    const fs = require('node:fs');
-    const exists = fs.existsSync;
-    t.mock.method(fs, 'existsSync', file => String(file).endsWith('Antigravity IDE.exe') || exists(file));
-    let launched;
-    t.mock.method(require('node:child_process'), 'spawn', (exe, args, options) => {
-      launched = { exe, args, options };
-      return Object.assign(new (require('node:events').EventEmitter)(), { unref() {} });
+const previous = { active: 'one', entries: [
+  { id: 'one', base: 'https://example.org/v1', model: 'alpha', key: 'dummy-secret' },
+  { id: 'two', base: 'https://other.example.org/v1', model: 'beta', key: '' }
+] };
+
+function mockHub(t, commands) {
+  const children = [];
+  const fs = require('node:fs');
+  const exists = fs.existsSync;
+  t.mock.method(fs, 'existsSync', file => /agy(\.exe)?$/.test(String(file)) || exists(file));
+  t.mock.method(require('node:child_process'), 'spawn', (exe, args, options) => {
+    const child = Object.assign(new (require('node:events').EventEmitter)(), {
+      exe, args, options, exitCode: null, signalCode: null, kill() { this.killed = true; }
     });
-    t.after(() => commands['orbit.nativeStop']());
-    assert.equal(dash('native').hidden, false);
-    vscode.workspace.workspaceFile = { scheme: 'file', fsPath: 'C:/demo/one.code-workspace' };
-    vscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: 'C:/demo/folder' } }];
-    const choices = dash('nativeList').querySelectorAll('input');
-    assert.ok(choices[0].checked && !choices[1].checked);
-    choices[0].click();
-    choices[1].click();
-    choices[0].click();
-    assert.equal(choices[1].parentElement.querySelector('.tier').hidden, false);
-    assert.equal(choices[0].parentElement.querySelector('.tier').hidden, true);
-    dash('nativeStart').click();
-    await flush();
-    assert.ok(launched.args.includes('--user-data-dir'));
-    assert.ok(launched.args.includes('--extensions-dir'));
-    assert.equal(launched.args.at(-1), 'C:/demo/one.code-workspace');
-    assert.ok(!JSON.stringify(launched).includes('dummy-secret'));
-    const env = launched.options.env;
-    assert.equal(env.AGY_LLM_GATEWAY_WIRE_PROTOCOL, 'openai');
-    assert.equal(env.AGY_LLM_GATEWAY_TIER_PRO, 'beta');
-    assert.equal(env.AGY_LLM_GATEWAY_TIER_FLASH, 'beta');
-    assert.equal(env.AGY_LLM_GATEWAY_TIER_FLASH_LITE, 'beta');
-    assert.ok(!JSON.stringify(outbound).includes(env.AGY_LLM_GATEWAY_API_KEY));
-    assert.equal(dash('nativeStop').hidden, false);
-    assert.equal(dash('add').disabled, true);
-    assert.equal(dash('nativeList').querySelectorAll('input:checked').length, 2);
-    dash('nativeStop').click();
-    await flush();
-    assert.equal(dash('nativeStop').hidden, true);
-    vscode.workspace.isTrusted = false;
-    dash('nativeStart').click();
-    await flush();
-    assert.match(dash('status').textContent, /可信/);
+    children.push(child);
+    return child;
   });
-
-test('stop while confirmation is open prevents a late confirmation launching the IDE',
-  { skip: process.platform !== 'win32' }, async t => {
-    const { dash, flush, commands, vscode } = await setup(t, { base: 'https://example.org/v1', model: 'demo', key: '' });
-    t.after(() => commands['orbit.nativeStop']());
-    const confirm = Promise.withResolvers();
-    vscode.window.showInformationMessage = () => confirm.promise;
-    t.mock.method(require('node:fs'), 'existsSync', () => true);
-    const spawn = t.mock.method(require('node:child_process'), 'spawn', () => { throw new Error('unexpected launch'); });
-    dash('nativeStart').click();
-    assert.equal(dash('nativeStop').hidden, false);
-    assert.equal(dash('nativeStop').textContent, '取消启动');
-    commands['orbit.nativeStop']();
-    confirm.resolve('启动原生窗口');
-    await flush();
-    assert.equal(spawn.mock.callCount(), 0);
-    assert.equal(dash('nativeBadge').hidden, true);
-    assert.equal(dash('nativeStart').disabled, false);
-    assert.match(dash('nativeStatus').textContent, /已取消启动/);
+  global.fetch.mock.mockImplementation(async url => {
+    assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/healthz$/);
+    return Response.json({status:'ok'});
   });
+  t.after(() => commands['orbit.nativeStop']());
+  return children;
+}
 
-test('a stopped session cannot overwrite the status of a new session',
-  { skip: process.platform !== 'win32' }, async t => {
-    const { dash, flush, commands } = await setup(t, { base: 'https://example.org/v1', model: 'demo', key: '' });
-    t.after(() => commands['orbit.nativeStop']());
-    t.mock.method(require('node:fs'), 'existsSync', () => true);
-    t.mock.method(require('node:child_process'), 'spawn', () => Object.assign(new (require('node:events').EventEmitter)(), { unref() {} }));
-    const callbacks = [];
-    t.mock.method(require('../out/gateway'), 'startGateway', async (_, notify) => {
-      callbacks.push(notify);
-      return { env: {}, dispose() {} };
-    });
-    dash('nativeStart').click();
-    await flush();
-    dash('nativeStop').click();
-    callbacks[0]('failed', 504);
-    assert.match(dash('nativeStatus').textContent, /已停止转发/);
-    dash('nativeStart').click();
-    await flush();
-    callbacks[1]('catalog');
-    callbacks[0]('failed', 504);
-    assert.match(dash('nativeStatus').textContent, /已向原生窗口返回模型列表/);
+test('activity bar and dashboard share a switch and never launch a second IDE', async t => {
+  const { side, dash, bar, flush, outbound, commands, writes, state, vscode } = await setup(t, previous);
+  const children = mockHub(t, commands);
+  const choices = side('nativeList').querySelectorAll('input');
+  choices[0].click(); choices[1].click(); choices[0].click();
+  assert.equal(choices[1].parentElement.querySelector('.tier').hidden, false);
+  side('gatewaySwitch').click();
+  await flush();
+  assert.equal(children.length, 1);
+  const [child] = children;
+  assert.match(child.exe, /agy(\.exe)?$/);
+  assert.ok(child.args.includes('--hub') && !child.args.includes('--new-window'));
+  assert.equal(child.options.cwd, 'C:/test-workspace');
+  assert.ok(child.args.includes('--add-dir=C:/test-workspace'));
+  const env = child.options.env;
+  assert.equal(env.AGY_LLM_GATEWAY_TIER_FLASH_LITE, 'beta');
+  assert.equal(env.AGY_LLM_GATEWAY_TIER_FLASH, 'beta');
+  assert.equal(env.AGY_LLM_GATEWAY_TIER_PRO, 'beta');
+  assert.equal(writes[0], 'http://127.0.0.1:' + child.args[2]);
+  assert.notEqual(writes[0], env.AGY_LLM_GATEWAY_URL);
+  assert.equal(writes.length, 1);
+  assert.ok(!JSON.stringify([outbound, writes, child.options, [...state]]).includes('dummy-secret'));
+  assert.ok(!JSON.stringify([outbound, writes, [...state]]).includes(env.AGY_LLM_GATEWAY_API_KEY));
+  assert.equal(dash('gatewaySwitch').getAttribute('aria-checked'), 'true');
+  assert.equal(dash('add').disabled, true);
+  assert.equal(dash('nativeList').querySelectorAll('input:checked').length, 2);
+  assert.match(bar.text, /待连接/);
+  dash('gatewaySwitch').click();
+  await flush();
+  assert.equal(side('gatewaySwitch').getAttribute('aria-checked'), 'false');
+  assert.equal(child.killed, true);
+  assert.equal(writes.length, 2);
+  assert.equal(writes[1], undefined);
+  assert.equal(state.get('lullaby.workspaceHub'), undefined);
+  vscode.workspace.isTrusted = false;
+  side('gatewaySwitch').click();
+  await flush();
+  assert.match(dash('status').textContent, /可信/);
+  assert.equal(children.length, 1);
+});
+
+test('restore old workspace value on stop without overwriting an external settings change', async t => {
+  const old = 'http://127.0.0.1:3456';
+  const { configuration, commands, writes } = await setup(t, previous, undefined, {url:old});
+  mockHub(t, commands);
+  await commands['orbit.nativeStart']();
+  await commands['orbit.nativeStop']();
+  assert.equal(writes[1], old);
+  await commands['orbit.nativeStart']();
+  await configuration.update('serverUrl', 'http://127.0.0.1:9999', 2);
+  configuration.changed({affectsConfiguration: key => key === 'antigravity.serverUrl'});
+  await commands['orbit.nativeStop']();
+  assert.equal(configuration.get(), 'http://127.0.0.1:9999');
+});
+
+test('when the native panel fails to open, the old URL is restored and the Hub is stopped', async t => {
+  const { side, flush, commands, writes, vscode } = await setup(t, previous);
+  const children = mockHub(t, commands);
+  vscode.commands.executeCommand = async () => { throw new Error('panel unavailable'); };
+  side('gatewaySwitch').click();
+  await flush();
+  assert.equal(writes.length, 2);
+  assert.equal(writes[1], undefined);
+  assert.equal(children[0].killed, true);
+  assert.equal(side('gatewaySwitch').getAttribute('aria-checked'), 'false');
+  assert.match(side('status').textContent, /panel unavailable/);
+});
+
+test('recover a stale binding on activation without turning the switch back on', async t => {
+  const url = 'http://127.0.0.1:9876';
+  const { state, writes, dash } = await setup(t, previous, undefined, {url, binding:{url, previous:''}});
+  assert.deepEqual(writes, ['']);
+  assert.equal(dash('gatewaySwitch').getAttribute('aria-checked'), 'false');
+  assert.equal(state.get('lullaby.workspaceHub'), undefined);
+});
+
+test('cancel before confirmation never starts a backend', async t => {
+  const { dash, flush, commands, vscode, writes } = await setup(t, previous);
+  const children = mockHub(t, commands);
+  const confirm = Promise.withResolvers();
+  vscode.window.showInformationMessage = () => confirm.promise;
+  dash('gatewaySwitch').click();
+  assert.equal(dash('gatewaySwitch').title, '取消启动');
+  await commands['orbit.nativeStop']();
+  confirm.resolve('启用');
+  await flush();
+  assert.equal(children.length, 0);
+  assert.equal(writes.length, 0);
+  assert.match(dash('nativeStatus').textContent, /已取消启动/);
+});
+
+test('stale gateway callbacks cannot change a stopped or restarted session', async t => {
+  const { dash, commands } = await setup(t, previous);
+  const children = mockHub(t, commands);
+  const callbacks = [];
+  t.mock.method(require('../out/gateway'), 'startGateway', async (_, notify) => {
+    callbacks.push(notify);
+    return { env: {}, dispose() {} };
   });
+  await commands['orbit.nativeStart']();
+  await commands['orbit.nativeStop']();
+  callbacks[0]('failed', 504);
+  assert.match(dash('nativeStatus').textContent, /已关闭/);
+  await commands['orbit.nativeStart']();
+  callbacks[1]('catalog');
+  callbacks[0]('failed', 504);
+  children[0].emit('exit');
+  assert.match(dash('nativeStatus').textContent, /已获取模型列表/);
+});
 
-test('only gateway commands and dashboard are registered; no chat input or message state', async t => {
+test('only gateway controls are present in the activity bar and native Agent title', async t => {
   const { dash, bar, commands, calls, outbound } = await setup(t);
   const { contributes } = require('../package.json');
   assert.deepEqual(Object.keys(commands).sort(), ['orbit.dashboard', 'orbit.nativeStart', 'orbit.nativeStop']);
   assert.deepEqual(contributes.commands.map(c => c.command).sort(), Object.keys(commands).sort());
-  assert.equal(contributes.views, undefined);
-  assert.equal(contributes.menus, undefined);
+  assert.equal(contributes.views.lullaby[0].id, 'orbit.gateway');
+  assert.match(contributes.menus['view/title'][0].when, /antigravity\.panel/);
   assert.ok(bar.visible);
   assert.equal(bar.command, 'orbit.dashboard');
   assert.equal(dash('settings').ownerDocument.querySelector('textarea, #chat, #toChat, #composer, #usage'), null);
   assert.ok(outbound.every(({ data }) => !data || (!Object.hasOwn(data, 'messages') && !Object.hasOwn(data, 'stats'))));
+  assert.equal(dash('gatewaySwitch').disabled, true);
   assert.equal(calls.length, 0);
 });
 
@@ -215,7 +277,7 @@ test('save, list and change default without sending any inference request', asyn
   assert.equal(dash('key').value, '');
   assert.equal(dash('native').hidden, false);
   dash('add').click();
-  assert.equal(dash('native').hidden, true);
+  assert.equal(dash('gatewaySwitch').disabled, true);
   dash('ollama').click();
   dash('model').value = 'local';
   dash('save').click();
@@ -251,7 +313,7 @@ test('legacy configuration can still list models and deleting the last entry cle
   remove.click();
   await flush();
   assert.deepEqual(saved().entries, []);
-  assert.equal(dash('native').hidden, true);
+  assert.equal(dash('gatewaySwitch').disabled, true);
   assert.equal(dash('settings').hidden, false);
   assert.ok(!JSON.stringify(outbound).includes(previous.key));
 });

@@ -2,8 +2,8 @@
   "name": "orbit-model-chat",
   "displayName": "安眠曲",
   "icon": "media/icon.png",
-  "description": "通过本机模型网关，把自定义 OpenAI 兼容 API 接入独立的 Antigravity 原生 Agent 窗口。",
-  "version": "0.4.0",
+  "description": "在当前工作区一键切换反重力原生 Agent 的自定义 OpenAI 兼容 API，无需再开 IDE。",
+  "version": "0.5.0",
   "publisher": "local-tools",
   "private": true,
   "engines": {
@@ -15,10 +15,21 @@
   "main": "./out/extension.js",
   "activationEvents": ["onStartupFinished"],
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [{ "id": "lullaby", "title": "安眠曲 · API 网关", "icon": "media/moon.svg" }]
+    },
+    "views": {
+      "lullaby": [{ "id": "orbit.gateway", "name": "API 配置", "type": "webview" }]
+    },
+    "menus": {
+      "view/title": [
+        { "command": "orbit.dashboard", "when": "view == antigravity.panel || view == orbit.gateway", "group": "navigation@3" }
+      ]
+    },
     "commands": [
       {
         "command": "orbit.nativeStart",
-        "title": "安眠曲: 用当前模型启动原生 Agent 窗口"
+        "title": "安眠曲: 在当前工作区启用默认模型"
       },
       {
         "command": "orbit.nativeStop",
@@ -27,7 +38,7 @@
       {
         "command": "orbit.dashboard",
         "title": "安眠曲: 打开模型控制台",
-        "icon": "$(settings-gear)"
+        "icon": { "light": "media/moon.svg", "dark": "media/moon.svg" }
       }
     ]
   },
@@ -35,7 +46,8 @@
     "compile": "tsc -p .",
     "test": "npm run compile && node --test test/*.test.cjs",
     "vscode:prepublish": "npm run compile",
-    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license --out 安眠曲-0.4.0.vsix"
+    "test:ide": "npm run compile && node test/ide-smoke.cjs",
+    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license --out 安眠曲-0.5.0.vsix"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",

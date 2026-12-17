@@ -6,7 +6,8 @@
 <p align="center"><strong>用自己的 API，让反重力读代码、调工具、做任务。</strong></p>
 
 <p align="center">
-  <a href="#快速开始"><strong>安装与启动</strong></a> ·
+  <a href="https://github.com/pddamq/antigravity-byok/releases/download/v0.5.0/antigravity-byok-0.5.0.vsix"><strong>下载 VSIX · v0.5.0</strong></a> ·
+  <a href="#快速开始">安装与启动</a> ·
   <a href="#模型配置">模型配置</a> ·
   <a href="https://github.com/pddamq/antigravity-byok/issues">反馈问题</a> ·
   <a href="https://github.com/pddamq/antigravity-byok/blob/main/README.md">English</a>
@@ -18,31 +19,36 @@
   <img alt="原生模式验证平台：Windows" src="https://img.shields.io/badge/tested_on-Windows-52526e?style=flat-square">
 </p>
 
-**安眠曲是 Antigravity IDE 的本地模型网关。** 把已有的 API Key、接口地址和模型 ID 存进控制台，就可以在新的反重力窗口里选择模型。你在原生 Agent 面板下任务，工具调用和权限确认仍由反重力处理。
+**安眠曲是 Antigravity IDE 的本地模型网关。** 点左侧月牙，保存 API Key、接口地址和模型 ID，打开「本次使用自定义 API」即可在当前窗口的原生 Agent 面板选择模型。工具调用和权限确认仍由反重力处理。
 
 > [!IMPORTANT]
-> **v0.4.0 只做 API 接入。** 安眠曲负责配置和转发，不提供独立对话框。请在启动后的新窗口里使用反重力原生 Agent。旧的 v0.2.0 安装包不含网关。
+> **v0.5.0 在当前工作区切换。** 不会再打开第二个 IDE。切换时会刷新原生 Agent 面板，请先结束进行中的任务，切换后新建对话。不会把正在生成的回答迁移到另一模型。
 
 ## 网关负责什么？
 
 - **管理接口。** 每个模型可以配置独立的 Base URL 和 API Key，支持获取模型列表或手填模型 ID。
 - **按模型路由。** 启动时勾选要提供给反重力的模型。第一个勾选的模型带有「辅助任务」标记，未启用的模型不会被转给其他供应商。
-- **启动原生窗口。** 新窗口使用独立的 IDE 设置，打开同一份本地项目，修改会直接写到原项目中。原窗口保留原来的登录和设置。
+- **仅对当前工作区启用。** 开关启动本机 `agy` 后台服务，关闭后恢复原后端。其他工作区和全局登录设置保持不变。
 
 ## 快速开始
 
 ### 1. 安装网关插件
 
-已有 `安眠曲-0.4.0.vsix` 可直接安装。如果从源码构建，请使用 Git 和 Node.js 22，在终端运行：
+[直接下载 v0.5.0 安装包](https://github.com/pddamq/antigravity-byok/releases/download/v0.5.0/antigravity-byok-0.5.0.vsix)，无需自行编译。
+
+<details>
+<summary>使用 Git 和 Node.js 22 从源码构建 v0.5.0</summary>
 
 ```sh
-git clone https://github.com/pddamq/antigravity-byok.git
+git clone --branch v0.5.0 --depth 1 https://github.com/pddamq/antigravity-byok.git
 cd antigravity-byok
 npm ci
 npm run package
 ```
 
-在 Antigravity IDE 按 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>，执行 `Extensions: Install from VSIX...`，选择安装包。点击底部状态栏的 **安眠曲**，也可以运行命令 `安眠曲: 打开模型控制台`。升级时保留原扩展 ID，已保存的模型配置可以继续使用。
+</details>
+
+在 Antigravity IDE 的扩展面板点 **⋯ → 从 VSIX 安装**，选择安装包。打开本地项目，点左侧活动栏的**月牙图标**直接配置。原生 Agent 标题栏的月牙和底部状态栏的「安眠曲」都能打开大控制台。升级保留模型配置。
 
 ### 2. 连接一个模型
 
@@ -50,13 +56,13 @@ npm run package
 
 ### 3. 试一次真正的工具调用
 
-在主窗口勾选模型，确认「辅助任务」标记，点击 **启动原生窗口**。保留主窗口，在新窗口的 Antigravity 面板里新建对话、选模型，试试这条只读任务：
+勾选模型，确认「辅助任务」标记，打开 **本次使用自定义 API**。确认接口后等待状态栏显示「已连接」，在当前窗口的 Antigravity 面板里新建对话、选模型，试试这条只读任务：
 
 > 请读取当前项目的 package.json，列出实际存在的测试和打包命令。只读文件，不执行命令，也不修改代码。
 
 如果打开的是本仓库，预期能看到原生文件读取记录，回答中应包含 `npm test` 和 `npm run package`。**看到模型列表只说明目录可用，成功读到文件并回答才验证了这次工具调用。**
 
-用完后保存工作并退出新窗口，或在主窗口点 **停止网关** 中断转发。停止网关不会关闭编辑器。更改模型组合前，请先退出旧的原生窗口。
+用完后关闭开关即可恢复。更改模型组合时先关开关，改好再打开。启用期间会在工作区设置中临时写入 `antigravity.serverUrl`（本机地址，不含密钥），请勿提交该字段。异常退出后，下次打开同一工作区会尝试恢复原值。
 
 ## 模型配置
 
@@ -74,14 +80,14 @@ npm run package
 2. **模型** 返回 `read_file` 调用。反重力按自己的权限设置处理请求，读取文件。
 3. **本机网关** 把工具结果转发给同一模型，再把模型的流式回答传回原生面板。
 
-网关只监听 `127.0.0.1`。新实例拿到临时连接凭据，服务商密钥由主窗口通过编辑器的 `SecretStorage` 保存。**网关在本机，不代表推理也在本机。** 远程服务可能收到提示词、代码、上下文和工具结果，并按你的账户计费。
+网关只监听 `127.0.0.1`。后台 `agy` 拿到临时连接凭据，服务商密钥保存在编辑器的 `SecretStorage`。**网关在本机，不代表推理也在本机。** 远程服务可能收到提示词、代码、上下文和工具结果，并按你的账户计费。
 
 ## 使用边界与排错
 
 <details>
-<summary><strong>为什么没有「启动原生窗口」？</strong></summary>
+<summary><strong>开关为什么不可用？</strong></summary>
 
-请先保存至少一个模型并回到「模型管理」。需要本机独立版 Antigravity IDE 和可信工作区。请从主窗口启动，不要从远程开发窗口或已经启动的原生子窗口再次启动。管理员设置的网关策略优先。
+请先保存至少一个模型并勾选。需要可信的本地项目、支持 `antigravity.serverUrl` 的原生扩展和 `~/.gemini/bin/agy.exe`。不支持远程工作区或已由 `ANTIGRAVITY_SERVER_URL` 固定的后端。管理员网关设置优先。
 
 </details>
 
@@ -93,9 +99,9 @@ npm run package
 </details>
 
 <details>
-<summary><strong>为什么需要保留主窗口？</strong></summary>
+<summary><strong>如何确认恢复了之前的后端？</strong></summary>
 
-网关运行在主窗口的扩展进程中。可以关闭控制台标签页，但退出或重载主窗口会中断转发。对话历史与工具权限由 Antigravity 管理。
+关闭开关后原生面板会刷新。若恢复失败，请检查工作区设置中的 `antigravity.serverUrl`，恢复到切换前的值。关闭配置页本身不会关闭网关。
 
 </details>
 
