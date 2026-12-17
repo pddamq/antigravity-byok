@@ -22,7 +22,7 @@
 **Lullaby is a local model gateway for Antigravity IDE.** Click the moon in the Activity Bar, save your endpoint, API key and model ID, then enable your API in the current window. Antigravity handles the conversation, tool calls and permission prompts.
 
 > [!IMPORTANT]
-> **v0.8.1 adds GitHub release checks.** Mix OpenAI Chat Completions, OpenAI Responses and Anthropic Messages in one gateway. Existing profiles keep using Chat Completions. Continuing a thread may send its earlier context to your new provider.
+> **v0.8.2 fixes stale official-side context after switching back.** The extension reconnects the official Agent backend before reopening the same conversation, then keeps the selected conversation ID. Mix OpenAI Chat Completions, OpenAI Responses and Anthropic Messages in one gateway.
 
 ## What the gateway does
 
@@ -34,7 +34,7 @@
 
 ### 1. Install the gateway
 
-[Download the v0.8.1 VSIX](https://github.com/pddamq/antigravity-byok/releases/download/v0.8.1/antigravity-byok-0.8.1.vsix) or [read the release notes](https://github.com/pddamq/antigravity-byok/releases/tag/v0.8.1). Upgrading from an earlier version preserves your model profiles.
+[Download the v0.8.2 VSIX](https://github.com/pddamq/antigravity-byok/releases/download/v0.8.2/antigravity-byok-0.8.2.vsix) or [read the release notes](https://github.com/pddamq/antigravity-byok/releases/tag/v0.8.2). Upgrading from an earlier version preserves your model profiles.
 
 <details>
 <summary>Build from source with Git and Node.js 22.13+</summary>
@@ -105,7 +105,7 @@ The gateway listens on `127.0.0.1` only. The background `agy` service gets a tem
 <details>
 <summary><strong>Can't see your conversation after switching?</strong></summary>
 
-Click **找回对话** (recover conversation) under the moon icon. Pick the thread by title, time or ID prefix. This asks the native panel to open it; it does not create another chat or resend messages. Select a model available on the current backend before continuing.
+Click **找回对话** (recover conversation) under the moon icon. Before restoring the thread, v0.8.1 reconnects the official Agent backend so it rereads the latest persisted trajectory. Pick the thread by title, time or ID prefix. This asks the native panel to open it; it does not create another chat or resend messages. Select a model available on the current backend before continuing.
 
 For trusted local workspaces, Lullaby reads the workspace's last conversation ID and local Antigravity index in read-only mode. It saves only the ID as a workspace bookmark, never copies transcripts or edits the databases. This depends on the IDE's local schema and built-in SQLite support. If unavailable, use the native conversation search. Cloud-only or deleted conversations cannot be recovered from the local index. Force-stopping a running task may lose unfinished output.
 

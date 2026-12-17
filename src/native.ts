@@ -100,11 +100,11 @@ export class NativeSession {
     await this.conversations.pick();
   }
 
-  private resume(id?: string) {
+  private resume(id?: string, force = false) {
     this.resumeController?.abort();
     if (!id || this.closed) return;
     const controller = this.resumeController = new AbortController();
-    void this.conversations.resume(id, controller.signal).catch(() => {
+    void this.conversations.resume(id, controller.signal, force).catch(() => {
       if (!controller.signal.aborted) void vscode.window.showWarningMessage('请点击安眠曲「找回对话」重新打开会话。');
     });
   }
@@ -144,13 +144,17 @@ export class NativeSession {
   }
 
   // Never undo an independent edit made while the gateway was active.
-  async restore() {
+  async restore(resume = true) {
     const binding = this.context.workspaceState.get<Binding>(bindingKey);
     if (!binding) return;
     if (workspaceUrl() === binding.url) {
       await config().update('serverUrl', binding.previous, vscode.ConfigurationTarget.Workspace);
     }
     await this.context.workspaceState.update(bindingKey, undefined);
+    if (resume) {
+      const resumeId = await this.conversations.takeResume();
+      if (resumeId) this.resume(resumeId, true);
+    }
   }
 
   async onBackendChange() {
@@ -245,7 +249,12 @@ export class NativeSession {
     if (current !== this.controller || this.closed) return;
     if (this.gateway?.inFlight) throw new ConversationBusy('仍有请求正在转发，请稍后再切换。');
     await this.stop();
-    if (id && !this.closed && !this.controller) this.resume(id);
+    if (id && !this.closed && !this.controller) {
+      await this.conversations.armResume(id);
+      await vscode.commands.executeCommand('antigravity.reconnect');
+      const resumeId = await this.conversations.takeResume();
+      this.resume(resumeId || id, true);
+    }
   }
 
   stop(info = this.hub ? '已关闭自定义 API' : '已取消启动。'): Promise<void> {
@@ -273,7 +282,7 @@ export class NativeSession {
     this.selected = [];
     this.discovered = false;
     this.info = info;
-    try { await this.restore(); }
+    try { await this.restore(false); }
     catch (error) {
       this.info = '恢复失败，请检查工作区 antigravity.serverUrl 设置。';
       throw error;

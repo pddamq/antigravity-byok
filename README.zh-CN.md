@@ -22,7 +22,7 @@
 **安眠曲是 Antigravity IDE 的本地模型网关。** 点左侧月牙，保存 API Key、接口地址和模型 ID，打开「本次使用自定义 API」即可在当前窗口的原生 Agent 面板选择模型。工具调用和权限确认仍由反重力处理。
 
 > [!IMPORTANT]
-> **v0.8.1 新增 GitHub 更新检测。** 可同时使用 OpenAI Chat Completions、OpenAI Responses 和 Anthropic Messages。旧配置仍走 Chat Completions。续聊时新服务可能收到之前的上下文。
+> **v0.8.2 修复切回官方后的旧缓存问题。** 现在会先重连官方 Agent 后端，让它重新读取最新会话轨迹，再恢复同一个会话 ID。可同时使用 OpenAI Chat Completions、OpenAI Responses 和 Anthropic Messages。
 
 ## 网关负责什么？
 
@@ -34,7 +34,7 @@
 
 ### 1. 安装网关插件
 
-[直接下载 v0.8.1 安装包](https://github.com/pddamq/antigravity-byok/releases/download/v0.8.1/antigravity-byok-0.8.1.vsix) 或[查看更新说明](https://github.com/pddamq/antigravity-byok/releases/tag/v0.8.1)。可覆盖安装，保留已有模型配置。
+[直接下载 v0.8.2 安装包](https://github.com/pddamq/antigravity-byok/releases/download/v0.8.2/antigravity-byok-0.8.2.vsix) 或[查看更新说明](https://github.com/pddamq/antigravity-byok/releases/tag/v0.8.2)。可覆盖安装，保留已有模型配置。
 
 <details>
 <summary>使用 Git 和 Node.js 22.13+ 从源码构建</summary>
@@ -105,7 +105,7 @@ npm run package
 <details>
 <summary><strong>切回后列表里找不到对话怎么办？</strong></summary>
 
-点击左侧月牙 → **找回对话**，按标题、时间或 ID 前缀选择。安眠曲会请求原生面板打开这条会话，不另建聊天、不自动重发消息。继续提问前，请确认所选模型在当前后端可用。
+点击左侧月牙 → **找回对话**，按标题、时间或 ID 前缀选择。v0.8.1 会先重连官方 Agent 后端，让它重新读取最新会话轨迹，再请求原生面板打开这条会话。不另建聊天、不自动重发消息。继续提问前，请确认所选模型在当前后端可用。
 
 仅在可信本地工作区读取反重力的会话游标和本地索引，工作区书签只保存 ID，不复制聊天正文、不修改数据库。自动恢复依赖 IDE 的本地存储格式和内置 SQLite 支持，索引不可用时改用原生搜索。仅在云端保存或已删除的对话无法通过本地索引找回。强制关闭可能丢失未完成的输出。
 

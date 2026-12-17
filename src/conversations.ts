@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const bookmark = 'lullaby.lastConversation';
+const reloadKey = 'lullaby.resumeAfterBackendReload';
 type Conversation = { id: string; busy: boolean; title: string; modified: string };
 export class ConversationBusy extends Error {}
 
@@ -78,13 +79,24 @@ export class Conversations {
     return id;
   }
 
-  async resume(id: string, signal: AbortSignal) {
+  async armResume(id: string) {
+    await this.context.workspaceState.update(reloadKey, id);
+  }
+
+  async takeResume() {
+    const id = this.context.workspaceState.get<string>(reloadKey);
+    if (id) await this.context.workspaceState.update(reloadKey, undefined);
+    return id;
+  }
+
+
+  async resume(id: string, signal: AbortSignal, force = false) {
     // The configuration event recreates the iframe asynchronously. Do not send
     // the command to its outgoing instance or override a subsequent user choice.
     await delay(700, undefined, { signal });
     for (let attempt = 0; attempt < 3; attempt++) {
       const active = this.cursor();
-      if (signal.aborted || (active && active !== id)) return;
+      if (signal.aborted || (!force && active && active !== id)) return;
       try {
         await vscode.commands.executeCommand('antigravity.openConversation', id);
         return;
