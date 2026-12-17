@@ -1,39 +1,39 @@
 <p align="center">
-  <img width="100%" src="https://raw.githubusercontent.com/pddamq/antigravity-byok/main/docs/cover.png" alt="Antigravity BYOK · 安眠曲 — 你的模型，反重力的工具">
+  <img width="100%" src="https://raw.githubusercontent.com/pddamq/antigravity-byok/main/docs/cover.png" alt="Antigravity BYOK · Lullaby — Your models. Antigravity’s tools.">
 </p>
 
-<h1 align="center">Antigravity BYOK · 安眠曲</h1>
-<p align="center"><strong>用自己的 API，让反重力读代码、调工具、做任务。</strong></p>
+<h1 align="center">Antigravity BYOK · Lullaby</h1>
+<p align="center"><strong>Bring your own API key. Let Antigravity handle the tools.</strong></p>
 
 <p align="center">
-  <a href="#快速开始"><strong>安装与启动</strong></a> ·
-  <a href="#模型配置">模型配置</a> ·
-  <a href="https://github.com/pddamq/antigravity-byok/issues">反馈问题</a> ·
-  <a href="https://github.com/pddamq/antigravity-byok/blob/main/README.en.md">English</a>
+  <a href="#quick-start"><strong>Install and launch</strong></a> ·
+  <a href="#connect-a-model">Model setup</a> ·
+  <a href="https://github.com/pddamq/antigravity-byok/issues">Issues</a> ·
+  <a href="https://github.com/pddamq/antigravity-byok/blob/main/README.zh-CN.md">简体中文</a>
 </p>
 <p align="center">
-  <a href="https://github.com/pddamq/antigravity-byok/tree/main"><img alt="主分支源码版本" src="https://img.shields.io/github/package-json/v/pddamq/antigravity-byok?label=source&amp;style=flat-square&amp;color=8065d8"></a>
-  <a href="https://github.com/pddamq/antigravity-byok/releases/latest"><img alt="最新发行版" src="https://img.shields.io/github/v/release/pddamq/antigravity-byok?label=release&amp;style=flat-square&amp;color=4979bb"></a>
-  <a href="https://github.com/pddamq/antigravity-byok/releases"><img alt="GitHub Release 附件累计下载量" src="https://img.shields.io/github/downloads/pddamq/antigravity-byok/total?style=flat-square&amp;color=358777"></a>
-  <img alt="原生模式验证平台：Windows" src="https://img.shields.io/badge/tested_on-Windows-52526e?style=flat-square">
+  <a href="https://github.com/pddamq/antigravity-byok/tree/main"><img alt="Source version" src="https://img.shields.io/github/package-json/v/pddamq/antigravity-byok?label=source&amp;style=flat-square&amp;color=8065d8"></a>
+  <a href="https://github.com/pddamq/antigravity-byok/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/pddamq/antigravity-byok?label=release&amp;style=flat-square&amp;color=4979bb"></a>
+  <a href="https://github.com/pddamq/antigravity-byok/releases"><img alt="Total GitHub release asset downloads" src="https://img.shields.io/github/downloads/pddamq/antigravity-byok/total?style=flat-square&amp;color=358777"></a>
+  <img alt="Native mode tested on Windows" src="https://img.shields.io/badge/tested_on-Windows-52526e?style=flat-square">
 </p>
 
-**安眠曲是 Antigravity IDE 的本地模型网关。** 把已有的 API Key、接口地址和模型 ID 存进控制台，就可以在新的反重力窗口里选择模型。你在原生 Agent 面板下任务，工具调用和权限确认仍由反重力处理。
+**Lullaby is a local model gateway for Antigravity IDE.** Save an endpoint, API key and model ID, then choose that model in a separate Antigravity window. Your provider runs inference. Antigravity handles the conversation, tool calls and permission prompts.
 
 > [!IMPORTANT]
-> **v0.4.0 只做 API 接入。** 安眠曲负责配置和转发，不提供独立对话框。请在启动后的新窗口里使用反重力原生 Agent。旧的 v0.2.0 安装包不含网关。
+> **v0.4.0 is a gateway only.** Lullaby manages API connections and forwards requests. Use Antigravity's native Agent in the new window for all conversations. The legacy v0.2.0 package has no gateway. The UI is in Chinese; the instructions below include the exact labels.
 
-## 网关负责什么？
+## What the gateway does
 
-- **管理接口。** 每个模型可以配置独立的 Base URL 和 API Key，支持获取模型列表或手填模型 ID。
-- **按模型路由。** 启动时勾选要提供给反重力的模型。第一个勾选的模型带有「辅助任务」标记，未启用的模型不会被转给其他供应商。
-- **启动原生窗口。** 新窗口使用独立的 IDE 设置，打开同一份本地项目，修改会直接写到原项目中。原窗口保留原来的登录和设置。
+- **Manage providers.** Each model can use its own base URL and key. Fetch a catalog or enter a model ID manually.
+- **Route by model ID.** Select the models to expose. The first model you check handles auxiliary tasks. Unknown IDs never fall back to a different provider.
+- **Launch a native window.** The new window uses separate IDE settings but opens the same local project. Edits affect your actual files. Your original window keeps its sign-in and settings.
 
-## 快速开始
+## Quick start
 
-### 1. 安装网关插件
+### 1. Install the gateway
 
-已有 `安眠曲-0.4.0.vsix` 可直接安装。如果从源码构建，请使用 Git 和 Node.js 22，在终端运行：
+If you have `安眠曲-0.4.0.vsix`, install it directly. To build from source, install Git and Node.js 22, then run:
 
 ```sh
 git clone https://github.com/pddamq/antigravity-byok.git
@@ -42,69 +42,69 @@ npm ci
 npm run package
 ```
 
-在 Antigravity IDE 按 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>，执行 `Extensions: Install from VSIX...`，选择安装包。点击底部状态栏的 **安眠曲**，也可以运行命令 `安眠曲: 打开模型控制台`。升级时保留原扩展 ID，已保存的模型配置可以继续使用。
+In Antigravity IDE, press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>, run `Extensions: Install from VSIX...` and select the file. Click **安眠曲** in the bottom status bar, or run `安眠曲: 打开模型控制台` from the Command Palette. The extension ID is unchanged so upgrades retain saved profiles.
 
-### 2. 连接一个模型
+### 2. Save a model
 
-选择预设或填写[自定义地址](#模型配置)，输入密钥，点击 **获取列表**，选中模型后点 **保存并设为默认**。服务商不提供列表时，手填模型 ID 即可。
+Pick a preset or [enter a custom endpoint](#connect-a-model). Add your key, click **获取列表** (list models), select a model and click **保存并设为默认** (save as default). If your provider doesn't expose a catalog, type the model ID manually.
 
-### 3. 试一次真正的工具调用
+### 3. Verify a tool call
 
-在主窗口勾选模型，确认「辅助任务」标记，点击 **启动原生窗口**。保留主窗口，在新窗口的 Antigravity 面板里新建对话、选模型，试试这条只读任务：
+Check the models you want, review the **辅助任务** (auxiliary tasks) label, and click **启动原生窗口** (launch native window). Leave the original window open. In the new window, start an Antigravity conversation, select a model and try this read-only task:
 
-> 请读取当前项目的 package.json，列出实际存在的测试和打包命令。只读文件，不执行命令，也不修改代码。
+> Read this project's package.json. Tell me which commands run the tests and build the extension. Don't run any commands or change any files.
 
-如果打开的是本仓库，预期能看到原生文件读取记录，回答中应包含 `npm test` 和 `npm run package`。**看到模型列表只说明目录可用，成功读到文件并回答才验证了这次工具调用。**
+In this repository, look for a file read in the Agent's activity and `npm test` and `npm run package` in the answer. **A model appearing in the picker verifies discovery. A file read followed by an answer verifies a tool round trip.**
 
-用完后保存工作并退出新窗口，或在主窗口点 **停止网关** 中断转发。停止网关不会关闭编辑器。更改模型组合前，请先退出旧的原生窗口。
+Save your work and exit the new instance when you're done. **停止网关** (stop gateway) in the original window cuts off forwarding without closing the editor. Close the old native window before changing the model selection and launching again.
 
-## 模型配置
+## Connect a model
 
-**云端 API**　选择 OpenAI、DeepSeek 或 OpenRouter 预设，再填写对应密钥。其他服务选「自定义」，填写兼容 OpenAI Chat Completions 的 Base URL，例如 `https://api.example.com/v1`。远程地址需要直达的 HTTPS 接口。
+**Hosted API.** Select OpenAI, DeepSeek or OpenRouter and enter the corresponding key. For a different OpenAI Chat Completions service, choose **自定义** (custom) and enter a base URL such as `https://api.example.com/v1`. Remote endpoints require HTTPS and must not redirect.
 
-**本机 Ollama**　启动 [Ollama](https://ollama.com/)，运行 `ollama list`。选择 Ollama 预设，地址保留 `http://127.0.0.1:11434/v1`，默认本机服务的密钥留空。模型 ID 必须与本机列表一致。
+**Local Ollama.** Start [Ollama](https://ollama.com/) and run `ollama list`. Select the Ollama preset, keep `http://127.0.0.1:11434/v1`, and enter the exact local model name. A default local installation needs no key.
 
-**原生 Agent**　勾选的模型 ID 不能重复。请确认模型和服务端都支持流式 `tools` / `tool_calls`。仅提供 Responses 或 Anthropic Messages 的接口需要先适配 Chat Completions。
+**Native Agent requirements.** Select distinct model IDs. Both the model and endpoint must support streaming `tools` and `tool_calls`. Responses-only or Anthropic Messages-only services need a Chat Completions adapter.
 
-## 一次请求经过哪里？
+## Where does a request go?
 
-安眠曲使用 [Antigravity 网关配置](https://docs.cloud.google.com/gemini/enterprise/docs/ai-developer-tools/connect-enterprise-gateway)，无需修改 IDE 安装文件。以读取 `package.json` 为例：
+Lullaby uses [Antigravity's gateway configuration](https://docs.cloud.google.com/gemini/enterprise/docs/ai-developer-tools/connect-enterprise-gateway) without patching the IDE. Here's what happens when you ask about `package.json`:
 
-1. **原生 Agent** 从本机网关获取已勾选的模型，把问题和可用工具发给选定模型。
-2. **模型** 返回 `read_file` 调用。反重力按自己的权限设置处理请求，读取文件。
-3. **本机网关** 把工具结果转发给同一模型，再把模型的流式回答传回原生面板。
+1. **Antigravity** fetches the enabled models from the local gateway and sends the prompt and available tools to the selected model.
+2. **The model** requests `read_file`. Antigravity applies its permission settings and reads the file.
+3. **The gateway** sends the tool result back to that model and streams the reply to the native panel.
 
-网关只监听 `127.0.0.1`。新实例拿到临时连接凭据，服务商密钥由主窗口通过编辑器的 `SecretStorage` 保存。**网关在本机，不代表推理也在本机。** 远程服务可能收到提示词、代码、上下文和工具结果，并按你的账户计费。
+The gateway listens on `127.0.0.1` only. The new instance gets a temporary credential. The original extension keeps provider keys in the editor's `SecretStorage`. **A local gateway doesn't make remote inference local.** Your provider may receive prompts, code, context and tool results, and may bill your account.
 
-## 使用边界与排错
+## Troubleshooting
 
 <details>
-<summary><strong>为什么没有「启动原生窗口」？</strong></summary>
+<summary><strong>Why can't I find the native launch button?</strong></summary>
 
-请先保存至少一个模型并回到「模型管理」。需要本机独立版 Antigravity IDE 和可信工作区。请从主窗口启动，不要从远程开发窗口或已经启动的原生子窗口再次启动。管理员设置的网关策略优先。
+Save at least one model and return to **模型管理** (model management). Use a trusted local workspace in the standalone Antigravity IDE. Launch from the original window, not a remote session or an existing gateway window. Administrator gateway settings take precedence.
 
 </details>
 
 <details>
-<summary><strong>模型能列出来，但请求失败怎么办？</strong></summary>
+<summary><strong>The model is listed. Why does chat fail?</strong></summary>
 
-控制台用 `GET /models` 获取列表。原生 Agent 发起推理时，网关转发 `POST /chat/completions`。`401` 检查密钥，`403` 检查模型权限，`404` 检查版本路径和模型 ID，`429` 检查配额或请求频率。
+Discovery calls `GET /models`; inference calls `POST /chat/completions`. For `401`, check the key; `403`, model access; `404`, base path and model ID; `429`, quota or rate limits. If chat works but tools don't, try the read-only task above to check whether the endpoint returns tool calls.
 
 </details>
 
 <details>
-<summary><strong>为什么需要保留主窗口？</strong></summary>
+<summary><strong>Why keep the original window open?</strong></summary>
 
-网关运行在主窗口的扩展进程中。可以关闭控制台标签页，但退出或重载主窗口会中断转发。对话历史与工具权限由 Antigravity 管理。
+The gateway runs in the original window's extension host. Closing the dashboard tab is fine, but closing or reloading the original window interrupts forwarding. Antigravity manages conversation history and tool permissions.
 
 </details>
 
-## 验证与贡献
+## Testing and contributing
 
-已在 Windows 上验证 Antigravity IDE 1.107.0 能向网关请求模型目录。另一次测试使用 `agy 1.5.32` 和**模拟上游**完成了模型选择、读取文件与结果回传。真实第三方 API 在图形界面中的完整工具调用仍待更多验证。
+On Windows, Antigravity IDE 1.107.0 requested the gateway's model catalog. In a separate test, `agy 1.5.32` selected a model, executed `read_file` and returned the result to a **mock provider**. End-to-end GUI sessions with live providers still need verification.
 
-运行 `npm test` 执行回归测试。要加跑真实 `agy` 与本机模拟服务的联测，先在 PowerShell 设置 `$env:LULLABY_TEST_AGY = "$HOME\.gemini\bin\agy.exe"`。入口代码：[请求转发](https://github.com/pddamq/antigravity-byok/blob/main/src/gateway.ts) · [原生窗口](https://github.com/pddamq/antigravity-byok/blob/main/src/native.ts) · [回归测试](https://github.com/pddamq/antigravity-byok/tree/main/test)。
+Run `npm test` for the regression suite. To include the real CLI with a local mock provider, first set `$env:LULLABY_TEST_AGY = "$HOME\.gemini\bin\agy.exe"` in PowerShell. Start with [request routing](https://github.com/pddamq/antigravity-byok/blob/main/src/gateway.ts), [native window lifecycle](https://github.com/pddamq/antigravity-byok/blob/main/src/native.ts) or [tests](https://github.com/pddamq/antigravity-byok/tree/main/test).
 
-**你的模型通过了上面的只读任务吗？** [分享兼容性结果](https://github.com/pddamq/antigravity-byok/issues/new)，请注明系统、IDE 版本、模型 ID，以及工具是否实际执行。不要贴密钥、私人接口地址或项目源码。
+**Did your model pass the read-only task?** [Share a compatibility report](https://github.com/pddamq/antigravity-byok/issues/new) with your OS, IDE version, model ID and whether the tool actually ran. Leave out keys, private URLs and project code.
 
-<p align="center"><sub>安眠曲是独立开发的第三方项目，与 Google 无隶属关系。喜欢它的话，欢迎在 GitHub 上点一颗 Star。🌙</sub></p>
+<p align="center"><sub>Lullaby is an independent project, not affiliated with Google. If it saved you a late night, a GitHub star helps others find it. 🌙</sub></p>
