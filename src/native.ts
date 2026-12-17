@@ -86,11 +86,16 @@ export class NativeSession {
   private resumeController?: AbortController;
   private resumeId?: string;
   private warnedModel = false;
+  private returning = false;
   private readonly conversations: Conversations;
 
   constructor(private context: vscode.ExtensionContext, private changed: () => void,
     private confirm = (detail: string) => vscode.window.showInformationMessage('在当前工作区启用自定义 API？',
-      { modal: true, detail }, '启用')) {
+      { modal: true, detail }, '启用'),
+    private confirmRecovery = (recover: boolean) => vscode.window.showWarningMessage(recover ? '恢复官方 Agent 面板？' : '切回官方并重新读取对话？', {
+      modal: true,
+      detail: '重启当前窗口的扩展宿主可清除本机官方后端的旧缓存，其他扩展和调试任务也会短暂中断。请先保存工作。仅切回可能显示旧消息，历史不全时不要继续发送。'
+    }, '重启扩展宿主并恢复', ...(recover ? [] : ['仅切回']))) {
     this.conversations = new Conversations(context);
   }
 
@@ -100,17 +105,17 @@ export class NativeSession {
     await this.conversations.pick();
   }
 
-  private resume(id?: string, force = false) {
+  private resume(id?: string) {
     this.resumeController?.abort();
     if (!id || this.closed) return;
     const controller = this.resumeController = new AbortController();
-    void this.conversations.resume(id, controller.signal, force).catch(() => {
+    void this.conversations.resume(id, controller.signal).catch(() => {
       if (!controller.signal.aborted) void vscode.window.showWarningMessage('请点击安眠曲「找回对话」重新打开会话。');
     });
   }
 
   get state() {
-    return { running: !!this.hub, starting: !!this.controller && !this.hub, stopping: !!this.stopping,
+    return { running: !!this.hub, starting: !!this.controller && !this.hub, stopping: !!this.stopping || this.returning,
       ids: this.selected, info: this.info, requests: this.requests, discovered: this.discovered };
   }
 
@@ -144,17 +149,19 @@ export class NativeSession {
   }
 
   // Never undo an independent edit made while the gateway was active.
-  async restore(resume = true) {
+  async restore() {
     const binding = this.context.workspaceState.get<Binding>(bindingKey);
     if (!binding) return;
     if (workspaceUrl() === binding.url) {
       await config().update('serverUrl', binding.previous, vscode.ConfigurationTarget.Workspace);
     }
     await this.context.workspaceState.update(bindingKey, undefined);
-    if (resume) {
-      const resumeId = await this.conversations.takeResume();
-      if (resumeId) this.resume(resumeId, true);
-    }
+  }
+
+  async afterActivation() {
+    await this.restore();
+    const id = await this.conversations.takeResume();
+    if (id && !this.controller && !this.closed) this.resume(id);
   }
 
   async onBackendChange() {
@@ -167,7 +174,7 @@ export class NativeSession {
 
   async start(profiles: (Profile & { id: string })[], checkCurrent?: () => Promise<void>,
     preflight?: (detail: string, signal: AbortSignal) => Promise<boolean>) {
-    if (this.closed || this.controller || this.stopping) return;
+    if (this.closed || this.controller || this.stopping || this.returning) return;
     if (!profiles.length) throw new Error('请先选择至少一个模型。');
     if (!vscode.workspace.isTrusted) throw new Error('请先确认工作区可信，再启用网关。');
     const folders = vscode.workspace.workspaceFolders ?? [];
@@ -241,19 +248,41 @@ export class NativeSession {
     }
   }
 
-  async switchBack() {
+  async switchBack(recover = false) {
+    if (this.closed || this.returning || this.stopping) return;
     if (this.gateway?.inFlight) throw new ConversationBusy('自定义 API 仍在生成，请等待完成或先在原生面板停止任务。');
-    if (!this.hub || this.pending || this.stopping) return this.stop();
+    if (this.pending || this.state.starting) return this.stop();
+    if (!this.hub && !recover) return;
     const current = this.controller;
-    const id = await this.conversations.capture();
-    if (current !== this.controller || this.closed) return;
-    if (this.gateway?.inFlight) throw new ConversationBusy('仍有请求正在转发，请稍后再切换。');
-    await this.stop();
-    if (id && !this.closed && !this.controller) {
-      await this.conversations.armResume(id);
-      await vscode.commands.executeCommand('antigravity.reconnect');
-      const resumeId = await this.conversations.takeResume();
-      this.resume(resumeId || id, true);
+    this.returning = true;
+    this.changed();
+    try {
+      let restart = recover;
+      if (recover || this.requests > 0) {
+        const choice = await this.confirmRecovery(recover);
+        if (!choice || current !== this.controller || this.closed) return;
+        restart = choice === '重启扩展宿主并恢复';
+      }
+      const id = await this.conversations.capture();
+      if (current !== this.controller || this.closed) return;
+      if (this.gateway?.inFlight) throw new ConversationBusy('仍有请求正在转发，请稍后再切换。');
+      if (this.hub) await this.stop();
+      else await this.restore();
+      if (this.closed || this.controller) return;
+      // Restoring serverUrl already refreshes the native view. Calling
+      // antigravity.reconnect here would create a second competing iframe.
+      if (restart) {
+        await this.conversations.armResume(id);
+        try {
+          await vscode.commands.executeCommand('workbench.action.restartExtensionHost');
+        } catch {
+          await this.conversations.armResume();
+          throw new Error('无法重启扩展宿主。请保存工作并重新加载窗口，再核对最近的消息。');
+        }
+      } else if (id) this.resume(id);
+    } finally {
+      this.returning = false;
+      if (!this.closed) this.changed();
     }
   }
 
@@ -282,7 +311,7 @@ export class NativeSession {
     this.selected = [];
     this.discovered = false;
     this.info = info;
-    try { await this.restore(false); }
+    try { await this.restore(); }
     catch (error) {
       this.info = '恢复失败，请检查工作区 antigravity.serverUrl 设置。';
       throw error;

@@ -79,26 +79,40 @@ export class Conversations {
     return id;
   }
 
-  async armResume(id: string) {
-    await this.context.workspaceState.update(reloadKey, id);
+  async armResume(id?: string) {
+    await this.context.workspaceState.update(reloadKey, id ? { id, at: Date.now() } : undefined);
   }
 
   async takeResume() {
-    const id = this.context.workspaceState.get<string>(reloadKey);
-    if (id) await this.context.workspaceState.update(reloadKey, undefined);
-    return id;
+    const item = this.context.workspaceState.get<{ id: string; at: number }>(reloadKey);
+    if (!item) return;
+    await this.context.workspaceState.update(reloadKey, undefined);
+    // Old 0.8.2 markers were bare strings. Never force an old conversation open.
+    const age = Date.now() - item.at;
+    if (!(age >= 0 && age < 120000) || !uuid.test(item.id)) return;
+    if (this.history()?.some(entry => entry.id === item.id && !entry.busy)) return item.id;
   }
 
-
-  async resume(id: string, signal: AbortSignal, force = false) {
+  async resume(id: string, signal: AbortSignal) {
     // The configuration event recreates the iframe asynchronously. Do not send
     // the command to its outgoing instance or override a subsequent user choice.
     await delay(700, undefined, { signal });
     for (let attempt = 0; attempt < 3; attempt++) {
       const active = this.cursor();
-      if (signal.aborted || (!force && active && active !== id)) return;
+      if (signal.aborted || (active && active !== id)) return;
       try {
-        await vscode.commands.executeCommand('antigravity.openConversation', id);
+        // Native openConversation itself awaits mainView.ready. A hung iframe
+        // never resolves it; don't pile more commands on top of that view.
+        const timeout = new AbortController();
+        try {
+          const opened = await Promise.race([
+            Promise.resolve(vscode.commands.executeCommand('antigravity.openConversation', id)).then(() => true),
+            delay(12000, false, { signal: AbortSignal.any([signal, timeout.signal]) })
+          ]);
+          if (!opened && !signal.aborted) {
+            void vscode.window.showWarningMessage('反重力面板长时间未就绪，请点击安眠曲「恢复官方服务」。');
+          }
+        } finally { timeout.abort(); }
         return;
       } catch {
         await delay(500, undefined, { signal });

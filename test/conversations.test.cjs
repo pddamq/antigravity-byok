@@ -79,3 +79,33 @@ test('active work prevents switching and missing metadata never selects a differ
   assert.equal(await history.capture(), undefined);
   assert.equal(bookmarks.size, 0);
 });
+
+test('resume after a host restart is one-shot, time-limited and workspace-scoped',async t=>{
+  const {history,first,bookmarks}=await setup(t);
+  const key='lullaby.resumeAfterBackendReload';
+  await history.armResume(first);
+  assert.equal(await history.takeResume(),first);
+  assert.equal(await history.takeResume(),undefined);
+  await history.armResume(randomUUID());
+  assert.equal(await history.takeResume(),undefined);
+  bookmarks.set(key,{id:first,at:Date.now()-121000});
+  assert.equal(await history.takeResume(),undefined);
+  bookmarks.set(key, first);
+  assert.equal(await history.takeResume(),undefined);
+});
+
+test('a hung native view warns once without issuing concurrent open requests',async t=>{
+  const {history,first,vscode}=await setup(t);
+  const started=Promise.withResolvers();
+  const open=t.mock.fn(()=>{started.resolve();return new Promise(()=>{});});
+  vscode.commands.executeCommand=open;
+  vscode.window.showWarningMessage=t.mock.fn();
+  t.mock.timers.enable({apis:['setTimeout']});
+  const pending=history.resume(first,new AbortController().signal);
+  t.mock.timers.tick(700);
+  await started.promise;
+  t.mock.timers.tick(12000);
+  await pending;
+  assert.equal(open.mock.callCount(),1);
+  assert.equal(vscode.window.showWarningMessage.mock.callCount(),1);
+});

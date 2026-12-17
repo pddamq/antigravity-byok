@@ -92,6 +92,7 @@ nav button[aria-current=page] { background: linear-gradient(100deg,#9275fc30,var
 #nativeList small { margin-left: auto; }
 #nativeList .tier { flex: none; color: var(--accent); font-size: 11px; }
 #nativeStatus { display: block; margin-top: 7px; color: var(--accent); }
+#recoverOfficial { margin-top: 10px; padding: 5px 9px; font-size: 12px; }
 #gatewaySwitch { display: block; width: 46px; height: 26px; border-radius: 20px; padding: 3px; background: var(--muted); }
 #gatewaySwitch::after { content: ''; display: block; height: 18px; width: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #1913384d; }
 #gatewaySwitch[aria-checked=true] { background: #785ae1; }

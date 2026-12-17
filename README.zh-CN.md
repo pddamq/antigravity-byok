@@ -6,7 +6,7 @@
 <p align="center"><strong>用自己的 API，让反重力读代码、调工具、做任务。</strong></p>
 
 <p align="center">
-  <a href="https://github.com/pddamq/antigravity-byok/releases/download/v0.8.1/antigravity-byok-0.8.1.vsix"><strong>下载 VSIX · v0.8.1</strong></a> ·
+  <a href="https://github.com/pddamq/antigravity-byok/releases/download/v0.8.3/antigravity-byok-0.8.3.vsix"><strong>下载 VSIX · v0.8.3</strong></a> ·
   <a href="#快速开始">安装与启动</a> ·
   <a href="#模型配置">模型配置</a> ·
   <a href="https://github.com/pddamq/antigravity-byok/issues">反馈问题</a> ·
@@ -22,7 +22,7 @@
 **安眠曲是 Antigravity IDE 的本地模型网关。** 点左侧月牙，保存 API Key、接口地址和模型 ID，打开「本次使用自定义 API」即可在当前窗口的原生 Agent 面板选择模型。工具调用和权限确认仍由反重力处理。
 
 > [!IMPORTANT]
-> **v0.8.2 修复切回官方后的旧缓存问题。** 现在会先重连官方 Agent 后端，让它重新读取最新会话轨迹，再恢复同一个会话 ID。可同时使用 OpenAI Chat Completions、OpenAI Responses 和 Anthropic Messages。
+> **v0.8.3 移除了切回官方时的重复刷新。** 如果面板空白或缺少最近的消息，先不要继续发送。保存工作，点击月牙 → **恢复官方服务**，确认后重启当前窗口的扩展宿主。无需另开 IDE，其他扩展和调试任务会短暂中断。
 
 ## 网关负责什么？
 
@@ -34,13 +34,13 @@
 
 ### 1. 安装网关插件
 
-[直接下载 v0.8.2 安装包](https://github.com/pddamq/antigravity-byok/releases/download/v0.8.2/antigravity-byok-0.8.2.vsix) 或[查看更新说明](https://github.com/pddamq/antigravity-byok/releases/tag/v0.8.2)。可覆盖安装，保留已有模型配置。
+[直接下载 v0.8.3 安装包](https://github.com/pddamq/antigravity-byok/releases/download/v0.8.3/antigravity-byok-0.8.3.vsix) 或[查看更新说明](https://github.com/pddamq/antigravity-byok/releases/tag/v0.8.3)。可覆盖安装，保留已有模型配置。
 
 <details>
 <summary>使用 Git 和 Node.js 22.13+ 从源码构建</summary>
 
 ```sh
-git clone --branch v0.8.1 --depth 1 https://github.com/pddamq/antigravity-byok.git
+git clone --branch v0.8.3 --depth 1 https://github.com/pddamq/antigravity-byok.git
 cd antigravity-byok
 npm ci
 npm run package
@@ -74,7 +74,7 @@ npm run package
 
 如果打开的是本仓库，预期能看到原生文件读取记录，回答中应包含 `npm test` 和 `npm run package`。**看到模型列表只说明目录可用，成功读到文件并回答才验证了这次工具调用。**
 
-用完后关闭开关即可恢复。更改模型组合时先关开关，改好再打开。启用期间会在工作区设置中临时写入 `antigravity.serverUrl`（本机地址，不含密钥），请勿提交该字段。异常退出后，下次打开同一工作区会尝试恢复原值。
+关闭开关后会恢复原后端地址。如代理期间转发过请求，可选择 **重启扩展宿主并恢复**，让本机官方后端重新读取已保存的对话；**仅切回** 不重启扩展，可能仍显示旧缓存，取消则保持原连接。启用期间会在工作区临时写入 `antigravity.serverUrl`（本机地址，不含密钥），请勿提交该字段。异常退出后，下次打开同一工作区会尝试恢复原值。
 
 ## 模型配置
 
@@ -105,7 +105,7 @@ npm run package
 <details>
 <summary><strong>切回后列表里找不到对话怎么办？</strong></summary>
 
-点击左侧月牙 → **找回对话**，按标题、时间或 ID 前缀选择。v0.8.1 会先重连官方 Agent 后端，让它重新读取最新会话轨迹，再请求原生面板打开这条会话。不另建聊天、不自动重发消息。继续提问前，请确认所选模型在当前后端可用。
+开关已关闭时，如果面板空白或消息不完整，先保存工作并点 **恢复官方服务**。只刷新面板不会清除常驻进程的会话缓存。重启扩展宿主后插件会尝试重开同一工作区的原会话，不重发消息。若没有选中目标对话，点 **找回对话**，按标题、时间或 ID 前缀选择。继续提问前请核对最近的消息和当前模型。
 
 仅在可信本地工作区读取反重力的会话游标和本地索引，工作区书签只保存 ID，不复制聊天正文、不修改数据库。自动恢复依赖 IDE 的本地存储格式和内置 SQLite 支持，索引不可用时改用原生搜索。仅在云端保存或已删除的对话无法通过本地索引找回。强制关闭可能丢失未完成的输出。
 

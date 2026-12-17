@@ -12,6 +12,7 @@ type Action = Change
   | { type: 'models'; profile: Profile; id?: string; forget: boolean }
   | { type: 'nativeStart'; ids: string[] }
   | { type: 'nativeStop' }
+  | { type: 'recoverOfficial' }
   | { type: 'probe'; id: string }
   | { type: 'cancelProbe' }
   | { type: 'history' }
@@ -147,12 +148,16 @@ class GatewayController implements vscode.WebviewViewProvider {
     return (await vscode.window.showInformationMessage('在当前工作区启用自定义 API？', { modal: true, detail }, '启用')) === '启用';
   }
 
-  async stopNative() {
-    try { await this.native.switchBack(); }
+  async stopNative(recover = false) {
+    try { await this.native.switchBack(recover); }
     catch (error) {
       const message = error instanceof Error ? error.message : this.native.state.info;
       this.post('error', message);
       if (error instanceof ConversationBusy) {
+        if (recover || !this.native.state.running) {
+          void vscode.window.showWarningMessage(message);
+          return;
+        }
         const force = await vscode.window.showWarningMessage(message,
           { modal: true, detail: '强制关闭会中断正在进行的任务，最后一轮可能未保存。' }, '强制关闭');
         if (force === '强制关闭') await this.native.stop().catch(() => vscode.window.showErrorMessage(this.native.state.info));
@@ -169,7 +174,7 @@ class GatewayController implements vscode.WebviewViewProvider {
 
   async restore() {
     await this.refreshResults(this.library.entries);
-    try { await this.native.restore(); }
+    try { await this.native.afterActivation(); }
     catch { void vscode.window.showWarningMessage('安眠曲未能恢复工作区设置，请检查 antigravity.serverUrl。'); }
   }
 
@@ -239,6 +244,7 @@ class GatewayController implements vscode.WebviewViewProvider {
       return;
     }
     if (action.type === 'nativeStop') return this.stopNative();
+    if (action.type === 'recoverOfficial') return this.stopNative(true);
     if (action.type === 'cancelProbe') {
       if (this.busy === 'probe') this.request?.abort();
       else if (this.probing && this.native.state.starting) await this.stopNative();

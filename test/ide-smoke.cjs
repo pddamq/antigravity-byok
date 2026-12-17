@@ -7,6 +7,27 @@ const { promisify } = require('node:util');
 const { setTimeout: delay } = require('node:timers/promises');
 const assert = require('node:assert/strict');
 
+// A stale cursor survives a blank panel. Check the native UI's own ready event
+// in this disposable test profile as well as the selected conversation ID.
+async function readyCount() {
+  const root = path.join(os.homedir(), 'logs');
+  const paths = await readdir(root, {recursive: true});
+  let count = 0;
+  for (const name of paths.filter(n => n.endsWith('Antigravity LS.log'))) {
+    const log = await readFile(path.join(root, name), 'utf8');
+    count += (log.match(/ExtensionApi\/OnAntigravityReady/g) || []).length;
+  }
+  return count;
+}
+
+async function waitForReady(before) {
+  for (let i = 0; i < 48; i++) {
+    if (await readyCount() > before) return;
+    await delay(250);
+  }
+  assert.fail('The native panel did not report OnAntigravityReady');
+}
+
 async function run() {
   const vscode = require('vscode');
   const folder = vscode.workspace.workspaceFolders?.[0].uri.fsPath;
@@ -26,15 +47,17 @@ async function run() {
   console.log('LULLABY_TEST sidebar and dashboard ready');
   await vscode.commands.executeCommand('antigravity.panel.focus');
   console.log('LULLABY_TEST native panel ready');
-  await delay(4500);
+  const restart = driver.workspaceState.get('restartTest');
+  await waitForReady(restart?.ready ?? 0);
   const { NativeSession } = require('../out/native');
-  const state = new Map();
-  const workspaceState = { get: key => state.get(key), update: (key, value) => state.set(key, value) };
+  const workspaceState = driver.workspaceState;
   const storageUri = driver.storageUri;
   assert.equal(path.relative(os.homedir(), process.env.LULLABY_STORAGE), '');
   const { Conversations } = require('../out/conversations');
   const conversations = new Conversations({ workspaceState, storageUri });
-  let id = process.env.LULLABY_CONVERSATION;
+  let id = restart?.id ?? process.env.LULLABY_CONVERSATION;
+  const session = new NativeSession({ workspaceState, storageUri }, () => {}, async () => '启用', async () => '重启扩展宿主并恢复');
+  await session.afterActivation();
   async function verifyCursor() {
     for (let n = 0; n < 24; n++) {
       if (await conversations.capture() === id) return;
@@ -42,10 +65,22 @@ async function run() {
     }
     assert.fail('Test conversation not selected in the native panel');
   }
+  if (restart) {
+    assert.notEqual(process.pid, restart.pid);
+    assert.ok(extension.exports.port && extension.exports.port !== restart.port, 'Original Hub port did not change');
+    await delay(1800);
+    await verifyCursor();
+    assert.equal(workspaceState.get('lullaby.resumeAfterBackendReload'),undefined);
+    const client = await extension.exports.getRpcClient();
+    const snapshot = await client.getCascadeTrajectory({cascadeId:id}, { timeoutMs:6000 });
+    const contents = JSON.stringify(snapshot, (_, v) => typeof v === 'bigint' ? String(v) : v);
+    assert.ok(contents.includes('fixture-proxy-turn-7834'), 'Original backend did not load the added user message');
+    assert.ok(contents.includes('fixture-proxy-answer-9531'), 'Original backend did not load the added answer');
+    return;
+  }
   await vscode.commands.executeCommand('antigravity.openConversation', id);
   await verifyCursor();
   console.log('LULLABY_TEST native conversation selected');
-  const session = new NativeSession({ workspaceState, storageUri }, () => {}, async () => '启用');
   for (const model of ['demo-one', 'demo-two']) {
     try {
       await session.start([{id:'test', model, base:'http://127.0.0.1:1/v1', key:''}]);
@@ -70,14 +105,32 @@ async function run() {
         await verifyCursor();
       }
     } finally {
+      const before = await readyCount();
       await session.switchBack();
       assert.equal(config().inspect('serverUrl').workspaceValue, undefined);
       console.log('LULLABY_TEST setting restored');
-      await delay(3000);
+      await waitForReady(before);
+      await delay(1700);
+      assert.equal(await readyCount(),before + 1,'Duplicate official panel refresh');
       await verifyCursor();
       console.log('LULLABY_TEST same conversation on return');
     }
   }
+  // Reproduce the warm-cache case with a real extra turn, not just an ID.
+  await session.start([{id:'three',model:'demo-three',base:process.env.LULLABY_TEST_BASE,key:''}]);
+  await delay(2400);
+  const cli = path.join(os.homedir(), '.gemini', 'bin', 'agy.exe');
+  const reply = await promisify(execFile)(cli, ['--app_data_dir=antigravity','--model','demo-three',
+    '--conversation',id,'-p','fixture-proxy-turn-7834'], {
+    cwd:folder,timeout:12000,env:{...process.env,...session.gateway.env}
+  });
+  assert.match(reply.stdout,/fixture-proxy-answer-9531/);
+  assert.ok(session.state.requests > 0);
+  await verifyCursor();
+  await workspaceState.update('restartTest', {pid:process.pid,port:extension.exports.port,id,ready:await readyCount()});
+  await session.switchBack();
+  await delay(13000);
+  assert.fail('Extension host was not restarted');
 }
 
 let driver;
@@ -110,10 +163,14 @@ async function launch() {
   const cli = path.join(storage, '.gemini', 'bin', 'agy.exe');
   await mkdir(path.dirname(cli), { recursive: true });
   await copyFile(path.join(os.homedir(), '.gemini', 'bin', 'agy.exe'), cli);
-  const provider = require('node:http').createServer((req, res) => {
-    req.resume();
+  const provider = require('node:http').createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const {model} = JSON.parse(body);
+    const content = model === 'demo-three' ? 'fixture-proxy-answer-9531' : 'fixture-answer';
     res.setHeader('Content-Type', 'text/event-stream');
-    res.end('data: {"id":"test","object":"chat.completion.chunk","model":"initial-model","choices":[{"index":0,"delta":{"content":"fixture-answer"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
+    const reply = {id:'test',object:'chat.completion.chunk',model,choices:[{index:0,delta:{content},finish_reason:'stop'}]};
+    res.end(`data: ${JSON.stringify(reply)}\n\ndata: [DONE]\n\n`);
   });
   provider.listen(0, '127.0.0.1');
   await require('node:events').once(provider, 'listening');
@@ -122,6 +179,7 @@ async function launch() {
     if (event === 'catalog') { originalCatalog++; console.log('Initial backend catalog', originalCatalog); }
   });
   const env = {...process.env, ...mock.env, LULLABY_SMOKE_DIR:root, LULLABY_STORAGE:storage, USERPROFILE:storage, HOME:storage};
+  env.LULLABY_TEST_BASE = `http://127.0.0.1:${provider.address().port}/v1`;
   for (const k of Object.keys(env)) if (/^(ELECTRON_|VSCODE_|CURSOR_)/i.test(k)) delete env[k];
   await promisify(execFile)(cli, ['--app_data_dir=antigravity','--model','initial-model','-p','Reply with a short answer'], {env,cwd:root,timeout:15000});
   const files = await readdir(path.join(storage, '.gemini', 'antigravity', 'conversations'));
@@ -131,7 +189,7 @@ async function launch() {
   const app = path.join(env.LOCALAPPDATA, 'Programs', 'Antigravity IDE', 'Antigravity IDE.exe');
   const child = spawn(app, ['--user-data-dir',storage, '--extensions-dir',ext, '--skip-welcome', '--skip-release-notes',
     '--disable-telemetry', '--disable-workspace-trust', '--extensionDevelopmentPath=' + path.resolve(__dirname, '..'),
-    root], {env,timeout:80000});
+    root], {env,timeout:100000});
   console.log('Isolated test data:', storage);
   for (const stream of [child.stdout,child.stderr]) stream.on('data', buffer => {
     for (const line of buffer.toString().split('\n')) {

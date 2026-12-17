@@ -180,6 +180,73 @@ test('restore old workspace value on stop without overwriting an external settin
   assert.equal(configuration.get(), 'http://127.0.0.1:9999');
 });
 
+test('an existing conversation returns with one URL restore and no forced reconnect', async t => {
+  const {commands, vscode, writes, state} = await setup(t, previous);
+  mockHub(t, commands);
+  const history = require('../out/conversations').Conversations.prototype;
+  t.mock.method(history,'capture',async ()=>'current-thread');
+  const resume=t.mock.method(history,'resume',async()=>{});
+  const actions=[];
+  vscode.commands.executeCommand=async name=>actions.push(name);
+  await commands['orbit.nativeStart']();
+  await commands['orbit.nativeStop']();
+  assert.deepEqual(actions,['antigravity.panel.focus']);
+  assert.equal(writes.length,2);
+  assert.equal(writes[1],undefined);
+  assert.equal(resume.mock.callCount(),1);
+  assert.equal(resume.mock.calls[0].arguments[0],'current-thread');
+  assert.equal(resume.mock.calls[0].arguments.length,2);
+  assert.equal(state.get('lullaby.resumeAfterBackendReload'),undefined);
+});
+
+test('after traffic, cancelling recovery leaves the Hub active; confirmation restores before restarting', async t => {
+  const {commands, vscode, writes, state, dash} = await setup(t, previous);
+  const children=mockHub(t, commands);
+  const history = require('../out/conversations').Conversations.prototype;
+  t.mock.method(history,'capture',async ()=>'current-thread');
+  const resume=t.mock.method(history,'resume',async()=>{});
+  let traffic;
+  t.mock.method(require('../out/gateway'),'startGateway',async(_,notify)=>{
+    traffic=notify;
+    return {env:{},dispose(){}};
+  });
+  await commands['orbit.nativeStart']();
+  traffic('request'); traffic('success');
+  vscode.window.showWarningMessage = async()=>undefined;
+  await commands['orbit.nativeStop']();
+  assert.equal(writes.length,1);
+  assert.equal(dash('gatewaySwitch').getAttribute('aria-checked'),'true');
+  assert.ok(!children[0].killed);
+  const actions=[];
+  vscode.window.showWarningMessage = async()=> '重启扩展宿主并恢复';
+  vscode.commands.executeCommand=async cmd=>{
+    actions.push(cmd);
+    assert.equal(writes.length,2);
+    assert.equal(writes[1],undefined);
+    assert.equal(state.get('lullaby.resumeAfterBackendReload').id,'current-thread');
+    assert.equal(children[0].killed,true);
+  };
+  await commands['orbit.nativeStop']();
+  assert.deepEqual(actions,['workbench.action.restartExtensionHost']);
+  assert.equal(resume.mock.callCount(),0);
+});
+
+test('manual panel recovery is available when off and requires explicit confirmation', async t => {
+  const {side,dash,vscode,flush,writes}=await setup(t,previous);
+  const actions=[];
+  vscode.commands.executeCommand=async cmd=>actions.push(cmd);
+  assert.equal(side('recoverOfficial').hidden,false);
+  vscode.window.showWarningMessage=async()=>undefined;
+  side('recoverOfficial').click();
+  await flush();
+  assert.deepEqual(actions,[]);
+  vscode.window.showWarningMessage=async()=> '重启扩展宿主并恢复';
+  dash('recoverOfficial').click();
+  await flush();
+  assert.deepEqual(actions,['workbench.action.restartExtensionHost']);
+  assert.deepEqual(writes,[]);
+});
+
 test('when the native panel fails to open, the old URL is restored and the Hub is stopped', async t => {
   const { side, flush, commands, writes, vscode } = await setup(t, previous);
   const children = mockHub(t, commands);

@@ -17,6 +17,8 @@ let selected = new Set();
 function renderNative() {
   const locked = native.running || native.starting || native.stopping;
   const toggle = $('gatewaySwitch');
+  $('recoverOfficial').hidden = !!locked;
+  $('recoverOfficial').disabled = !!busy;
   $('history').disabled = !!native.starting || !!native.stopping;
   const editingProfile = !$('settings').hidden;
   toggle.disabled = !!native.stopping || (!locked && (!!busy || !selected.size || editingProfile));
@@ -95,6 +97,7 @@ function nativeList() {
 
 $('cancelProbe').onclick = () => post('cancelProbe');
 $('history').onclick = () => post('history');
+$('recoverOfficial').onclick = () => { status(); post('recoverOfficial'); };
 $('checkUpdate').onclick = () => post('checkUpdate');
 $('releases').onclick = () => post('releases');
 $('downloadUpdate').onclick = () => post('downloadUpdate');

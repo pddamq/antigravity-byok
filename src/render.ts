@@ -42,6 +42,7 @@ function dashboard(logo: string) {
         <button id="gatewaySwitch" type="button" role="switch" aria-checked="false" aria-labelledby="switchTitle" aria-describedby="nativeStatus" disabled></button>
       </div>
       <small id="nativeStatus" role="status">请先保存一个模型</small>
+      <button id="recoverOfficial" type="button" title="官方面板空白或缺少消息时，确认后重启扩展宿主">${icon('refresh')}恢复官方服务</button>
       <p id="nativeHint" hidden>勾选模型后打开开关，原生 Agent 面板会刷新。首个勾选的模型也用于辅助任务。</p>
       <div id="nativeList"></div>
       <div id="probeProgress" hidden><small id="probeInfo" role="status"></small><button id="cancelProbe" type="button">取消检测</button></div>
@@ -97,7 +98,7 @@ function dashboard(logo: string) {
       <h3>02　选择模型</h3><p>填写密钥，点击「获取列表」或直接输入模型 ID，保存后勾选要提供给原生 Agent 的模型。默认模型会预先勾选。</p>
       <h3>能力检测</h3><p>「获取列表」只检查目录。「检测能力」会验证流式响应、函数参数和结果回传。通过结果缓存 24 小时，其他结果缓存 10 分钟，可手动重新检测。首包指收到首个正文或工具片段的耗时。平均速率包含请求等待时间，仅在上游返回用量时显示。</p>
       <h3>03　原对话续聊</h3><p>等任务完成后切换。安眠曲会尝试在原生面板重开当前会话。若旧模型不可用，在原对话中选择新模型；若面板为空，点「找回对话」按标题或 ID 选择。继续发送会让新服务收到已有上下文。</p>
-      <h3>04　恢复默认</h3><p>关闭开关后自动恢复工作区原来的后端地址。启用期间不要提交设置中的临时 antigravity.serverUrl。要更换接口，请关闭开关、修改配置再开启。</p>
+      <h3>04　恢复默认</h3><p>关闭开关只恢复原地址一次。代理期间有请求时，建议保存工作并选择「重启扩展宿主并恢复」，让本机官方后端重新读取历史。此操作会中断当前窗口的其他扩展任务。面板空白或缺少消息时，请勿继续发送，点击「恢复官方服务」。</p>
     </section>
   </div></main>`;
 }

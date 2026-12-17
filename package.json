@@ -3,7 +3,7 @@
   "displayName": "安眠曲",
   "icon": "media/icon.png",
   "description": "为反重力原生 Agent 接入 OpenAI Chat Completions、OpenAI Responses 和 Anthropic Messages。",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "publisher": "local-tools",
   "private": true,
   "engines": {
@@ -73,7 +73,7 @@
     "test": "npm run compile && node --test test/*.test.cjs",
     "vscode:prepublish": "npm run compile",
     "test:ide": "npm run compile && node test/ide-smoke.cjs",
-    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license --out 安眠曲-0.8.2.vsix"
+    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license --out 安眠曲-0.8.3.vsix"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

@@ -6,7 +6,7 @@
 <p align="center"><strong>Bring your own API key. Let Antigravity handle the tools.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/pddamq/antigravity-byok/releases/download/v0.8.1/antigravity-byok-0.8.1.vsix"><strong>Download VSIX · v0.8.1</strong></a> ·
+  <a href="https://github.com/pddamq/antigravity-byok/releases/download/v0.8.3/antigravity-byok-0.8.3.vsix"><strong>Download VSIX · v0.8.3</strong></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#connect-a-model">Model setup</a> ·
   <a href="https://github.com/pddamq/antigravity-byok/issues">Issues</a> ·
@@ -22,7 +22,7 @@
 **Lullaby is a local model gateway for Antigravity IDE.** Click the moon in the Activity Bar, save your endpoint, API key and model ID, then enable your API in the current window. Antigravity handles the conversation, tool calls and permission prompts.
 
 > [!IMPORTANT]
-> **v0.8.2 fixes stale official-side context after switching back.** The extension reconnects the official Agent backend before reopening the same conversation, then keeps the selected conversation ID. Mix OpenAI Chat Completions, OpenAI Responses and Anthropic Messages in one gateway.
+> **v0.8.3 removes a duplicate panel refresh when switching back.** If the Agent panel is blank or recent turns are missing, stop sending messages. Save your work and choose **恢复官方服务** (recover the original service) under the moon icon. After confirmation the current window's extension host restarts. Other extensions and debugging tasks may be interrupted.
 
 ## What the gateway does
 
@@ -34,13 +34,13 @@
 
 ### 1. Install the gateway
 
-[Download the v0.8.2 VSIX](https://github.com/pddamq/antigravity-byok/releases/download/v0.8.2/antigravity-byok-0.8.2.vsix) or [read the release notes](https://github.com/pddamq/antigravity-byok/releases/tag/v0.8.2). Upgrading from an earlier version preserves your model profiles.
+[Download the v0.8.3 VSIX](https://github.com/pddamq/antigravity-byok/releases/download/v0.8.3/antigravity-byok-0.8.3.vsix) or [read the release notes](https://github.com/pddamq/antigravity-byok/releases/tag/v0.8.3). Upgrading from an earlier version preserves your model profiles.
 
 <details>
 <summary>Build from source with Git and Node.js 22.13+</summary>
 
 ```sh
-git clone --branch v0.8.1 --depth 1 https://github.com/pddamq/antigravity-byok.git
+git clone --branch v0.8.3 --depth 1 https://github.com/pddamq/antigravity-byok.git
 cd antigravity-byok
 npm ci
 npm run package
@@ -74,7 +74,7 @@ Check the models you want, review the **辅助任务** (auxiliary tasks) label a
 
 In this repository, look for a file read in the Agent's activity and `npm test` and `npm run package` in the answer. **A model appearing in the picker verifies discovery. A file read followed by an answer verifies a tool round trip.**
 
-Turn the switch off to restore the previous backend or edit your model selection. The switch temporarily sets `antigravity.serverUrl` in workspace settings to a loopback URL, never a provider key. Do not commit this temporary setting. After an unexpected exit, the extension attempts to restore it the next time you open that workspace.
+Turn the switch off to restore the previous backend. After gateway activity, choose **重启扩展宿主并恢复** (restart extension host and restore) to reload locally saved turns. **仅切回** (switch only) leaves the old backend running and may show stale history. Cancel keeps the gateway active. Do not commit the temporary loopback `antigravity.serverUrl` workspace setting. After an unexpected exit, the extension attempts to restore the old value on the next launch.
 
 ## Connect a model
 
@@ -105,7 +105,7 @@ The gateway listens on `127.0.0.1` only. The background `agy` service gets a tem
 <details>
 <summary><strong>Can't see your conversation after switching?</strong></summary>
 
-Click **找回对话** (recover conversation) under the moon icon. Before restoring the thread, v0.8.1 reconnects the official Agent backend so it rereads the latest persisted trajectory. Pick the thread by title, time or ID prefix. This asks the native panel to open it; it does not create another chat or resend messages. Select a model available on the current backend before continuing.
+With the gateway off, save your work and click **恢复官方服务** if the panel is blank or turns are missing. A panel refresh alone does not clear a running backend's cache. After the extension host restarts, Lullaby tries to reopen the same local thread without resending messages. Use **找回对话** (recover conversation) to pick another thread by title, time or ID prefix. Verify the most recent turns and selected model before continuing.
 
 For trusted local workspaces, Lullaby reads the workspace's last conversation ID and local Antigravity index in read-only mode. It saves only the ID as a workspace bookmark, never copies transcripts or edits the databases. This depends on the IDE's local schema and built-in SQLite support. If unavailable, use the native conversation search. Cloud-only or deleted conversations cannot be recovered from the local index. Force-stopping a running task may lose unfinished output.
 
