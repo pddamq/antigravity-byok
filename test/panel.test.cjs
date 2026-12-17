@@ -4,7 +4,7 @@ const { JSDOM } = require('jsdom');
 const { readFileSync } = require('node:fs');
 const Module = require('node:module');
 
-async function setup(t, previous) {
+async function setup(t, previous, shared) {
   let provider, saved = previous;
   const commands = {};
   const outbound = [];
@@ -32,6 +32,8 @@ async function setup(t, previous) {
   }
   const dashboard = view('dashboard');
   const vscode = {
+    workspace: { isTrusted: true, workspaceFolders: [] },
+    env: { appRoot: 'C:/test-app/resources/app' },
     ViewColumn: { Active: 1 },
     Uri: { joinPath: (base, child) => base + '/' + child },
     commands: {
@@ -40,6 +42,7 @@ async function setup(t, previous) {
     },
     window: {
       createWebviewPanel: () => dashboard,
+      showInformationMessage: async () => '启动原生窗口',
       registerWebviewViewProvider: (_, value) => { provider = value; },
       activeTextEditor: {
         selection: { isEmpty: false },
@@ -54,6 +57,7 @@ async function setup(t, previous) {
   // Each test has its own mock extension host and webviews.
   delete require.cache[require.resolve('../out/extension')];
   delete require.cache[require.resolve('../out/render')];
+  delete require.cache[require.resolve('../out/native')];
   const { activate } = require('../out/extension');
   t.mock.method(global, 'fetch', async (url, init) => {
     calls.push({ url, init });
@@ -61,8 +65,8 @@ async function setup(t, previous) {
     return new Response('data: {"choices":[{"delta":{"content":"<b>你好</b>"}}]}\n\ndata: {"usage":{"total_tokens":12}}\n\ndata: [DONE]\n\n');
   });
   await activate({
-    extensionUri: 'file:///extension', subscriptions: [],
-    secrets: { get: async () => JSON.stringify(saved), store: async (_, data) => { saved = JSON.parse(data); } }
+    extensionUri: 'file:///extension', subscriptions: [], globalStorageUri: { fsPath: 'C:/test-storage' },
+    secrets: shared || { get: async () => JSON.stringify(saved), store: async (_, data) => { saved = JSON.parse(data); } }
   });
   const sidebar = view('panel');
   provider.resolveWebviewView(sidebar);
@@ -70,8 +74,139 @@ async function setup(t, previous) {
   el('config').click();
   const dash = dashboard.mount();
   const flush = () => Promise.all(pending.splice(0));
-  return { el, dash, flush, outbound, calls, commands, saved: () => saved };
+  return { el, dash, flush, outbound, calls, commands, vscode, saved: () => saved };
 }
+
+test('native launch uses selected IDs, separate IDE data and temporary credentials; stop releases gateway',
+  { skip: process.platform !== 'win32' }, async t => {
+    const previous = { active: 'one', entries: [
+      { id: 'one', base: 'https://example.org/v1', model: 'alpha', key: 'dummy-secret' },
+      { id: 'two', base: 'https://other.example.org/v1', model: 'beta', key: '' }
+    ] };
+    const { dash, flush, outbound, commands, vscode } = await setup(t, previous);
+    const fs = require('node:fs');
+    const exists = fs.existsSync;
+    t.mock.method(fs, 'existsSync', file => String(file).endsWith('Antigravity IDE.exe') || exists(file));
+    let launched;
+    t.mock.method(require('node:child_process'), 'spawn', (exe, args, options) => {
+      launched = { exe, args, options };
+      return Object.assign(new (require('node:events').EventEmitter)(), { unref() {} });
+    });
+    t.after(() => commands['orbit.nativeStop']());
+    assert.equal(dash('native').hidden, false);
+    vscode.workspace.workspaceFile = { scheme: 'file', fsPath: 'C:/demo/one.code-workspace' };
+    vscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: 'C:/demo/folder' } }];
+    const choices = dash('nativeList').querySelectorAll('input');
+    assert.ok(choices[0].checked && !choices[1].checked);
+    choices[0].click();
+    choices[1].click();
+    choices[0].click();
+    assert.equal(choices[1].parentElement.querySelector('.tier').hidden, false);
+    assert.equal(choices[0].parentElement.querySelector('.tier').hidden, true);
+    dash('nativeStart').click();
+    await flush();
+    assert.ok(launched.args.includes('--user-data-dir'));
+    assert.ok(launched.args.includes('--extensions-dir'));
+    assert.equal(launched.args.at(-1), 'C:/demo/one.code-workspace');
+    assert.ok(!JSON.stringify(launched).includes('dummy-secret'));
+    const env = launched.options.env;
+    assert.equal(env.AGY_LLM_GATEWAY_WIRE_PROTOCOL, 'openai');
+    assert.equal(env.AGY_LLM_GATEWAY_TIER_PRO, 'beta');
+    assert.equal(env.AGY_LLM_GATEWAY_TIER_FLASH, 'beta');
+    assert.equal(env.AGY_LLM_GATEWAY_TIER_FLASH_LITE, 'beta');
+    assert.ok(!JSON.stringify(outbound).includes(env.AGY_LLM_GATEWAY_API_KEY));
+    assert.equal(dash('nativeStop').hidden, false);
+    assert.equal(dash('add').disabled, true);
+    assert.equal(dash('nativeList').querySelectorAll('input:checked').length, 2);
+    dash('nativeStop').click();
+    await flush();
+    assert.equal(dash('nativeStop').hidden, true);
+    vscode.workspace.isTrusted = false;
+    dash('nativeStart').click();
+    await flush();
+    assert.match(dash('status').textContent, /可信/);
+  });
+
+test('stop while confirmation is open prevents a late confirmation launching the IDE',
+  { skip: process.platform !== 'win32' }, async t => {
+    const { dash, flush, commands, vscode } = await setup(t, { base: 'https://example.org/v1', model: 'demo', key: '' });
+    t.after(() => commands['orbit.nativeStop']());
+    const confirm = Promise.withResolvers();
+    vscode.window.showInformationMessage = () => confirm.promise;
+    t.mock.method(require('node:fs'), 'existsSync', () => true);
+    const spawn = t.mock.method(require('node:child_process'), 'spawn', () => { throw new Error('unexpected launch'); });
+    dash('nativeStart').click();
+    assert.equal(dash('nativeStop').hidden, false);
+    assert.equal(dash('nativeStop').textContent, '取消启动');
+    commands['orbit.nativeStop']();
+    confirm.resolve('启动原生窗口');
+    await flush();
+    assert.equal(spawn.mock.callCount(), 0);
+    assert.equal(dash('nativeBadge').hidden, true);
+    assert.equal(dash('nativeStart').disabled, false);
+    assert.match(dash('nativeStatus').textContent, /已取消启动/);
+  });
+
+test('a stopped session cannot overwrite the status of a new session',
+  { skip: process.platform !== 'win32' }, async t => {
+    const { dash, flush, commands } = await setup(t, { base: 'https://example.org/v1', model: 'demo', key: '' });
+    t.after(() => commands['orbit.nativeStop']());
+    t.mock.method(require('node:fs'), 'existsSync', () => true);
+    t.mock.method(require('node:child_process'), 'spawn', () => Object.assign(new (require('node:events').EventEmitter)(), { unref() {} }));
+    const callbacks = [];
+    t.mock.method(require('../out/gateway'), 'startGateway', async (_, notify) => {
+      callbacks.push(notify);
+      return { env: {}, dispose() {} };
+    });
+    dash('nativeStart').click();
+    await flush();
+    dash('nativeStop').click();
+    callbacks[0]('failed', 504);
+    assert.match(dash('nativeStatus').textContent, /已停止转发/);
+    dash('nativeStart').click();
+    await flush();
+    callbacks[1]('catalog');
+    callbacks[0]('failed', 504);
+    assert.match(dash('nativeStatus').textContent, /已向原生窗口返回模型列表/);
+  });
+
+test('two windows save independently and stale profiles cannot send after another window deletes them', async t => {
+  let value;
+  const shared = { get: async () => value, store: async (_, next) => { value = next; } };
+  const a = await setup(t, undefined, shared);
+  const b = await setup(t, undefined, shared);
+  for (const [window, model] of [[a, 'alpha'], [b, 'beta']]) {
+    window.dash('openai').click();
+    window.dash('model').value = model;
+    window.dash('save').click();
+    await window.flush();
+  }
+  assert.deepEqual(JSON.parse(value).entries.map(p => p.model), ['alpha', 'beta']);
+  const remove = b.dash('cards').querySelector('.remove');
+  remove.click(); remove.click();
+  await b.flush();
+  a.el('question').value = 'draft';
+  a.el('send').click();
+  await a.flush();
+  assert.equal(b.calls.length + a.calls.length, 0);
+  assert.equal(a.el('question').value, 'draft');
+  assert.match(a.el('status').textContent, /已刷新配置/);
+});
+
+test('truncated text is not counted or sent in the next turn', async t => {
+  const { el, dash, flush, calls } = await setup(t, { base: 'https://example.org/v1', model: 'demo', key: '' });
+  global.fetch.mock.mockImplementationOnce(async () => new Response('data: {"choices":[{"delta":{"content":"partial"}}]}\n\n'));
+  el('question').value = 'first';
+  el('send').click();
+  await flush();
+  assert.match(el('status').textContent, /提前中断/);
+  assert.equal(dash('completed').textContent, '0');
+  assert.equal(el('question').value, 'first');
+  el('question').value = 'next';
+  el('send').click();
+  await flush();
+  assert.deepEqual(JSON.parse(calls[0].init.body).messages, [{ role: 'user', content: 'next' }]);
+});
 
 test('dashboard and sidebar: configure, select, stream and show real usage', async t => {
   const { el, dash, flush, outbound, calls, commands, saved } = await setup(t);

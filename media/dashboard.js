@@ -3,6 +3,53 @@ const api = acquireVsCodeApi();
 const $ = id => document.getElementById(id);
 const post = (type, fields = {}) => api.postMessage({ type, ...fields });
 let profiles = [], active, editing, busy;
+let native = { running: false, starting: false, ids: [], info: '未启动', requests: 0 };
+// Set preserves click order, unlike querySelectorAll(':checked') which follows DOM order.
+let selected = new Set();
+
+function renderNative() {
+  const locked = native.running || native.starting;
+  $('native').hidden = profiles.length === 0;
+  $('nativeBadge').hidden = !native.running;
+  $('nativeStart').hidden = locked;
+  $('nativeStop').hidden = !locked;
+  $('nativeStop').textContent = native.starting ? '取消启动' : '停止网关';
+  $('nativeStart').disabled = !!busy || locked || !selected.size;
+  $('nativeStatus').textContent = native.starting ? '准备启动…' : native.info +
+    (native.running ? ` · ${native.requests} 次转发 · 请保持主窗口开启` : '');
+  const first = selected.values().next().value;
+  for (const input of $('nativeList').querySelectorAll('input')) {
+    input.disabled = locked;
+    input.parentElement.querySelector('.tier').hidden = input.value !== first;
+  }
+  for (const control of $('library').querySelectorAll('button, input, select')) control.disabled = !!busy || locked;
+  $('key').disabled = !!busy || locked || $('forget').checked;
+}
+
+function nativeList(preserve = false) {
+  $('nativeList').replaceChildren();
+  if (native.running) selected = new Set(native.ids);
+  else if (!preserve) selected = new Set(active ? [active] : []);
+  const ordered = [...profiles].sort((a, b) => Number(b.id === active) - Number(a.id === active));
+  for (const item of ordered) {
+    const label = node('label', '');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = item.id;
+    input.checked = selected.has(item.id);
+    input.onchange = () => {
+      if (input.checked) selected.add(item.id);
+      else selected.delete(item.id);
+      renderNative();
+    };
+    label.append(input, node('strong', item.model), node('span', '辅助任务', 'tier'), node('small', item.base));
+    $('nativeList').append(label);
+  }
+  renderNative();
+}
+
+$('nativeStart').onclick = () => { status(); post('nativeStart', { ids: [...selected] }); };
+$('nativeStop').onclick = () => post('nativeStop');
 
 function status(text = '', error = false) {
   $('status').textContent = text;
@@ -124,14 +171,21 @@ window.addEventListener('message', ({ data: { type, data } }) => {
       stats(data.stats);
       showCards();
       if (!keepForm) showForm(!profiles.length);
-      if (busy === 'save') status('已保存并启用。点击「打开对话」开始聊天。');
+      nativeList(busy === 'select' && [...selected].every(id => profiles.some(p => p.id === id)));
+      if (busy === 'save') status('已保存，点击「启动原生窗口」接入 Antigravity。');
+      break;
+    }
+    case 'native': {
+      const rebuild = data.running && !native.running;
+      native = data;
+      if (rebuild) nativeList();
+      else renderNative();
       break;
     }
     case 'stats': stats(data); break;
     case 'busy':
       busy = data;
-      for (const control of $('library').querySelectorAll('button, input, select')) control.disabled = !!busy;
-      $('key').disabled = !!busy || $('forget').checked;
+      renderNative();
       $('fetch').classList.toggle('spin', busy === 'models');
       if (busy === 'models') status('正在获取模型列表…');
       break;

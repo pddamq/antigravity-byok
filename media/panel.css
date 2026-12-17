@@ -83,6 +83,15 @@ nav button[aria-current=page] { background: linear-gradient(100deg,#9275fc30,var
 .metrics > div:nth-child(4) svg { color: var(--green); }
 .metrics strong { grid-column: span 2; font-size: 24px; font-weight: 580; line-height: 1.2; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .surface { padding: 23px 26px; }
+.native { margin-top: 18px; border-color: #9888ff52; }
+.native p { font-size: 13px; }
+#nativeList { max-height: 200px; overflow-y: auto; margin-top: 12px; }
+#nativeList label { display: flex; gap: 9px; align-items: center; margin: 4px 0; padding: 9px; border-radius: 8px; background: var(--field); cursor: pointer; }
+#nativeList label:has(:checked) { background: var(--tint); }
+#nativeList strong, #nativeList small { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+#nativeList small { margin-left: auto; }
+#nativeList .tier { flex: none; color: var(--accent); font-size: 11px; }
+#nativeStatus { color: var(--accent); }
 .sectionTitle, .byline { justify-content: space-between; }
 .sectionTitle small { letter-spacing: .3px; }
 .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 17px; }

@@ -1,24 +1,16 @@
 import * as vscode from 'vscode';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { chat, listModels, makeProfile, Message, Profile } from './client';
 import { render } from './render';
+import { NativeSession } from './native';
+import { Change, Entry, Library, readLibrary, sameEntry, updateLibrary } from './library';
 
-// Keep the original extension and secret IDs so an upgrade can read the single-profile format.
-const storageId = 'orbit.profile.v1';
-type Entry = Profile & { id: string };
-type Library = { entries: Entry[]; active?: string };
-type Action = { type: 'save' | 'models'; profile: Profile; id?: string; forget: boolean }
-  | { type: 'select' | 'remove'; id: string }
+type Action = Change
+  | { type: 'models'; profile: Profile; id?: string; forget: boolean }
   | { type: 'send'; text: string; id: string }
+  | { type: 'nativeStart'; ids: string[] }
+  | { type: 'nativeStop' }
   | { type: 'ready' | 'stop' | 'clear' | 'dashboard' | 'chat' };
-
-function load(saved?: string): Library {
-  if (!saved) return { entries: [] };
-  const data = JSON.parse(saved);
-  if (Array.isArray(data.entries)) return data;
-  const id = randomUUID();
-  return { entries: [{ ...makeProfile(undefined, data, false), id }], active: id };
-}
 
 class ChatView implements vscode.WebviewViewProvider {
   private sidebar?: vscode.Webview;
@@ -30,7 +22,30 @@ class ChatView implements vscode.WebviewViewProvider {
   private busy?: Action['type'];
   private stats = { requests: 0, completed: 0, firstMs: 0, tokens: 0, reports: 0 };
 
-  constructor(private context: vscode.ExtensionContext, private library: Library) {}
+  private native: NativeSession;
+
+  constructor(private context: vscode.ExtensionContext, private library: Library) {
+    this.native = new NativeSession(context, () => this.updateNative());
+  }
+
+  private updateNative() {
+    void this.panel?.webview.postMessage({ type: 'native', data: this.native.state });
+  }
+
+  async startNative(ids?: string[]) {
+    const { entries, active } = this.library;
+    const selected = ids || (active ? [active] : []);
+    const profiles = selected.map(id => {
+      const profile = entries.find(item => item.id === id);
+      if (!profile) throw new Error('模型配置已变更，请重新选择。');
+      return profile;
+    });
+    if (!profiles.length) { this.dashboard(); return; }
+    if (this.busy) throw new Error('请等待当前操作完成后启动。');
+    await this.native.start(profiles, () => this.checkCurrent(profiles));
+  }
+
+  stopNative() { this.native.stop(); }
 
   private bind(view: vscode.WebviewPanel | vscode.WebviewView, dashboard: boolean) {
     const media = vscode.Uri.joinPath(this.context.extensionUri, 'media');
@@ -86,26 +101,39 @@ class ChatView implements vscode.WebviewViewProvider {
     }
   }
 
-  private async persist(next: Library) {
-    await this.context.secrets.store(storageId, JSON.stringify(next));
+  private applyLibrary(next: Library) {
     const current = (lib: Library) => lib.entries.find(item => item.id === lib.active);
     const before = current(this.library), after = current(next);
-    if (before?.id !== after?.id || before?.model !== after?.model || before?.base !== after?.base || before?.key !== after?.key) {
-      this.messages = [];
-    }
+    if (!sameEntry(before, after)) this.messages = [];
     this.library = next;
     this.sync();
+  }
+
+  private async checkCurrent(profiles: Entry[]) {
+    const latest = await readLibrary(this.context);
+    if (profiles.some(p => !sameEntry(p, latest.entries.find(item => item.id === p.id)))) {
+      this.applyLibrary(latest);
+      throw new Error('其他窗口已修改或删除此模型，已刷新配置，请确认后重试。');
+    }
   }
 
   private async handle(action: Action, web: vscode.Webview) {
     if (action.type === 'ready') {
       this.sync(web);
+      if (web === this.panel?.webview) this.updateNative();
       web.postMessage({ type: 'busy', data: this.busy });
       if (web === this.sidebar) { this.ready = true; this.insertSelection(); }
       return;
     }
     if (action.type === 'dashboard') return this.dashboard();
     if (action.type === 'chat') return this.open();
+    if (action.type === 'nativeStart' || action.type === 'nativeStop') {
+      if (web !== this.panel?.webview) return;
+      if (action.type === 'nativeStop') return this.stopNative();
+      try { await this.startNative(action.ids); }
+      catch (error) { web.postMessage({ type: 'error', data: error instanceof Error ? error.message : '启动失败' }); }
+      return;
+    }
     if (action.type === 'stop') {
       if (this.busy === 'send' && web === this.sidebar) this.request?.abort();
       return;
@@ -125,27 +153,25 @@ class ChatView implements vscode.WebviewViewProvider {
       const id = 'id' in action ? action.id : undefined;
       const entry = entries.find(p => p.id === id);
       if (id && !entry) throw new Error('配置已变更，请重新选择模型。');
-      if (action.type === 'remove' && entry) {
-        const rest = entries.filter(p => p !== entry);
-        await this.persist({ entries: rest, active: active === id ? rest[0]?.id : active });
-      } else if (action.type === 'select' && entry) {
-        await this.persist({ entries, active: entry.id });
-      } else if (action.type === 'save' || action.type === 'models') {
-        const draft = makeProfile(entry, action.type === 'models' ? { ...action.profile, model: 'list' } : action.profile, action.forget);
-        if (action.type === 'save') {
-          const next = { ...draft, id: entry?.id ?? randomUUID() };
-          const updated = entry ? entries.map(p => p === entry ? next : p) : [...entries, next];
-          await this.persist({ entries: updated, active: next.id });
-        } else {
-          this.request = new AbortController();
-          timeout = setTimeout(() => { expired = true; this.request?.abort(); }, 20000);
-          const start = Date.now();
-          const ids = await listModels(draft, this.request.signal);
-          web.postMessage({ type: 'models', data: { ids, elapsed: Date.now() - start } });
-        }
+      if ((action.type === 'save' || action.type === 'remove') && (this.native.state.running || this.native.state.starting)) {
+        throw new Error('请先停止原生网关，再修改已保存的配置。');
+      }
+      if (action.type === 'remove' || action.type === 'select' || action.type === 'save') {
+        const result = await updateLibrary(this.context, action, entry);
+        this.applyLibrary(result.library);
+        if (result.conflict) throw new Error('其他窗口已修改或删除此模型，本次未覆盖，已刷新配置。');
+      } else if (action.type === 'models') {
+        this.request = new AbortController();
+        if (entry) await this.checkCurrent([entry]);
+        const draft = makeProfile(entry, { ...action.profile, model: 'list' }, action.forget);
+        timeout = setTimeout(() => { expired = true; this.request?.abort(); }, 20000);
+        const start = Date.now();
+        const ids = await listModels(draft, this.request.signal);
+        web.postMessage({ type: 'models', data: { ids, elapsed: Date.now() - start } });
       } else if (action.type === 'send' && web === this.sidebar && action.text.trim()) {
         if (!entry || id !== active) throw new Error('模型已切换，请确认后重试。');
         this.request = new AbortController();
+        await this.checkCurrent([entry]);
         timeout = setTimeout(() => { expired = true; this.request?.abort(); }, 180000);
         const question: Message = { role: 'user', content: action.text.trim() };
         const start = Date.now();
@@ -178,15 +204,20 @@ class ChatView implements vscode.WebviewViewProvider {
     }
   }
 
-  dispose() { this.request?.abort(); this.panel?.dispose(); }
+  dispose() { this.native.dispose(); this.request?.abort(); this.panel?.dispose(); }
 }
 
 export async function activate(context: vscode.ExtensionContext) {
-  const provider = new ChatView(context, load(await context.secrets.get(storageId)));
+  const provider = new ChatView(context, await readLibrary(context));
   context.subscriptions.push(provider,
     vscode.window.registerWebviewViewProvider('orbit.chat', provider, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.commands.registerCommand('orbit.open', () => provider.open()),
     vscode.commands.registerCommand('orbit.dashboard', () => provider.dashboard()),
+    vscode.commands.registerCommand('orbit.nativeStart', async () => {
+      try { await provider.startNative(); }
+      catch (error) { void vscode.window.showErrorMessage(error instanceof Error ? error.message : '启动失败'); }
+    }),
+    vscode.commands.registerCommand('orbit.nativeStop', () => provider.stopNative()),
     vscode.commands.registerCommand('orbit.askSelection', () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor || editor.selection.isEmpty) return vscode.window.showInformationMessage('请先在编辑器里选择代码。');

@@ -27,16 +27,26 @@ function dashboard(logo: string) {
       <button data-page="usage">${icon('chart')}使用统计</button>
       <button data-page="guide">${icon('book')}使用指南</button>
     </nav>
-    <button class="toChat" id="toChat">${icon('chat')}打开对话${icon('arrow')}</button>
-    <small class="version">安眠曲 &nbsp; / &nbsp; v0.2.0</small>
+    <button class="toChat" id="toChat">${icon('chat')}独立聊天${icon('arrow')}</button>
+    <small class="version">安眠曲 &nbsp; / &nbsp; v0.3.1</small>
   </aside>
   <main class="workspace"><div class="wrap">
     <header class="hero">
       <div class="eyebrow">${icon('star')} LULLABY &nbsp; / &nbsp; CONSOLE</div>
-      <h1>模型控制台</h1>
-      <p>连接你的模型，在侧边栏开始对话。</p>
+      <h1>原生 Agent 网关</h1>
+      <p>选择模型，用自己的 API 启动反重力。</p>
     </header>
-    <section class="metrics" aria-label="本窗口统计">
+    <section class="surface native" id="native" hidden>
+      <div class="sectionTitle"><h2>Antigravity 原生窗口</h2><span class="active" id="nativeBadge" hidden>运行中</span></div>
+      <p>勾选要出现在新窗口里的模型。第一个勾选的模型也用于辅助任务。</p>
+      <div id="nativeList"></div>
+      <div class="actions"><small id="nativeStatus" role="status">未启动</small>
+        <button id="nativeStart" class="primary">${icon('bolt')}启动原生窗口</button>
+        <button id="nativeStop" hidden>停止网关</button>
+      </div>
+    </section>
+    <h3>独立聊天统计</h3>
+    <section class="metrics" aria-label="独立聊天统计">
       <div>${icon('cube')}<span>已存模型</span><strong id="count">0</strong></div>
       <div>${icon('chat')}<span>对话请求</span><strong id="requests">0</strong></div>
       <div>${icon('bolt')}<span>累计 Token</span><strong id="tokens">—</strong></div>
@@ -73,7 +83,7 @@ function dashboard(logo: string) {
       </form>
     </section>
     <section id="usage" class="surface" hidden>
-      <h2>本次窗口用量</h2><p>仅统计本窗口的对话请求，重载窗口后清零。</p>
+      <h2>独立聊天用量</h2><p>仅统计安眠曲侧栏，不含原生窗口。重载窗口后清零。</p>
       <dl><dt>成功完成</dt><dd id="completed"></dd><dt>包含 Token 数据的回复</dt><dd id="reports"></dd></dl>
       <p>累计 Token 仅汇总接口返回的 usage.total_tokens，未上报时显示「—」。平均首字为成功请求到首段正文的平均耗时。</p>
     </section>
@@ -81,7 +91,8 @@ function dashboard(logo: string) {
       <h2>快速上手</h2>
       <h3>01　连接服务</h3><p>选择预设或填写兼容 OpenAI Chat Completions 的 Base URL。远程接口使用 HTTPS，本机 Ollama 可用 http://127.0.0.1:11434/v1。</p>
       <h3>02　选择模型</h3><p>填写密钥，点击「获取列表」测试 /models 接口，或直接输入模型 ID。保存或切换模型会清空对话上下文。</p>
-      <h3>03　开始对话</h3><p>点击「打开对话」，或选中代码后右键选择「安眠曲: 引用选中代码提问」。引用只放入草稿，按 Enter 才发送。</p>
+      <h3>03　使用原生 Agent</h3><p>勾选模型，点击「启动原生窗口」。保持主窗口开启，在新窗口中使用 Antigravity 原生模型选择器。模型需支持流式工具调用。关闭新窗口后网关自动停止。</p>
+      <h3>04　独立聊天</h3><p>点击「独立聊天」，或选中代码后右键选择「安眠曲: 引用选中代码提问」。这条路径不使用原生 Agent。</p>
     </section>
     <footer id="status" role="status"></footer>
   </div></main>`;

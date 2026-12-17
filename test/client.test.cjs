@@ -77,3 +77,17 @@ test('error message omits provider error body', async t => {
   const p = await fixture(t, (_, res) => { res.writeHead(401); res.end('sensitive'); });
   await assert.rejects(listModels(p, signal()), err => /401/.test(err.message) && !err.message.includes('sensitive'));
 });
+
+test('partial SSE without a completion marker rejects even after text was displayed', async t => {
+  const p = await fixture(t, (_, res) => res.end('data: {"choices":[{"delta":{"content":"未完成"},"finish_reason":null}]}\n\n'));
+  const chunks = [];
+  await assert.rejects(chat(p, prompt, signal(), text => chunks.push(text)), /提前中断/);
+  assert.deepEqual(chunks, ['未完成']);
+});
+
+test('finish_reason without DONE is complete and trailing usage is retained', async t => {
+  const p = await fixture(t, (_, res) => res.end('data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: {"choices":[],"usage":{"total_tokens":7}}'));
+  const chunks = [];
+  await chat(p, prompt, signal(), text => chunks.push(text), tokens => chunks.push(tokens));
+  assert.deepEqual(chunks, ['ok', 7]);
+});

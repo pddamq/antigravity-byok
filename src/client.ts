@@ -63,14 +63,15 @@ export async function listModels(profile: Profile, signal: AbortSignal): Promise
   return [...new Set(ids)].sort();
 }
 
-function contentOf(data: string, stream: boolean, usage?: (tokens: number) => void): string {
+function contentOf(data: string, stream: boolean, usage?: (tokens: number) => void) {
   const json = JSON.parse(data);
   const tokens = json?.usage?.total_tokens;
   if (Number.isSafeInteger(tokens) && tokens >= 0) usage?.(tokens);
   if (json?.error) throw new Error('模型服务返回错误，请检查模型 ID 和服务状态。');
   const choice = json?.choices?.[0];
   const text = stream ? choice?.delta?.content : choice?.message?.content;
-  return typeof text === 'string' ? text : '';
+  const reason = choice?.finish_reason;
+  return { text: typeof text === 'string' ? text : '', finished: typeof reason === 'string' && reason.length > 0 };
 }
 
 export async function chat(profile: Profile, messages: Message[], signal: AbortSignal, emit: (text: string) => void, usage?: (tokens: number) => void) {
@@ -79,7 +80,7 @@ export async function chat(profile: Profile, messages: Message[], signal: AbortS
   });
   if (!response.body) throw new Error('服务返回了空响应。');
   if (response.headers.get('content-type')?.includes('application/json')) {
-    const text = contentOf(await response.text(), false, usage);
+    const { text } = contentOf(await response.text(), false, usage);
     if (!text) throw new Error('响应中没有文本，请确认接口兼容 Chat Completions。');
     emit(text);
     return;
@@ -90,6 +91,7 @@ export async function chat(profile: Profile, messages: Message[], signal: AbortS
   const decoder = new TextDecoder();
   let pending = '';
   let received = false;
+  let finished = false;
   try {
     while (true) {
       const { done, value } = await reader.read();
@@ -104,7 +106,9 @@ export async function chat(profile: Profile, messages: Message[], signal: AbortS
           if (!received) throw new Error('模型没有返回文本。');
           return;
         }
-        const text = contentOf(data, true, usage);
+        const chunk = contentOf(data, true, usage);
+        finished ||= chunk.finished;
+        const { text } = chunk;
         if (text) {
           received = true;
           emit(text);
@@ -113,6 +117,8 @@ export async function chat(profile: Profile, messages: Message[], signal: AbortS
       if (done) break;
     }
     if (!received) throw new Error('未收到模型文本，请检查接口格式。');
+    // Some compatible providers send a finish_reason but omit [DONE].
+    if (!finished) throw new Error('流式回复提前中断，未收到结束标记，请重试。');
   } finally {
     await reader.cancel().catch(() => undefined);
   }

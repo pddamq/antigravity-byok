@@ -2,8 +2,8 @@
   "name": "orbit-model-chat",
   "displayName": "安眠曲",
   "icon": "media/icon.png",
-  "description": "在月夜控制台管理自定义模型，在侧边栏流式对话、引用代码。支持兼容 OpenAI Chat Completions 的本地与远程服务。",
-  "version": "0.2.0",
+  "description": "通过本机模型网关，把自定义 OpenAI 兼容 API 接入独立的 Antigravity 原生 Agent 窗口。",
+  "version": "0.3.1",
   "publisher": "local-tools",
   "private": true,
   "engines": {
@@ -33,6 +33,14 @@
       ]
     },
     "commands": [
+      {
+        "command": "orbit.nativeStart",
+        "title": "安眠曲: 用当前模型启动原生 Agent 窗口"
+      },
+      {
+        "command": "orbit.nativeStop",
+        "title": "安眠曲: 停止原生 Agent 网关"
+      },
       {
         "command": "orbit.askSelection",
         "title": "安眠曲: 引用选中代码提问"
@@ -64,7 +72,7 @@
     "compile": "tsc -p .",
     "test": "npm run compile && node --test test/*.test.cjs",
     "vscode:prepublish": "npm run compile",
-    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license --out 安眠曲-0.2.0.vsix"
+    "package": "vsce package --no-dependencies --allow-missing-repository --skip-license --out 安眠曲-0.3.1.vsix"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",
