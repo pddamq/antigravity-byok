@@ -1,113 +1,130 @@
-<h1 align="center">安眠曲 · Lullaby</h1>
-
 <p align="center">
-  <strong>选中那几行让你睡不着的代码，问问你自己的模型。</strong><br>
-  在 Antigravity IDE 侧边栏用 DeepSeek、OpenAI、OpenRouter 或本机 Ollama，免去来回切窗口、贴代码。
+  <img src="https://raw.githubusercontent.com/pddamq/antigravity-byok/main/media/icon.png" width="76" alt="安眠曲">
+</p>
+<h1 align="center">Antigravity BYOK · 安眠曲</h1>
+<p align="center">
+  <strong>简体中文</strong> · <a href="https://github.com/pddamq/antigravity-byok/blob/main/README.en.md">English</a>
+</p>
+<p align="center">
+  <strong>编辑器不用换，模型自己选。</strong><br>
+  在反重力里用 DeepSeek 查 Bug，遇到想留在本机的代码，切到 Ollama 再问。
+</p>
+<p align="center">
+  <a href="https://github.com/pddamq/antigravity-byok/releases/download/v0.2.0/lullaby-0.2.0.vsix"><img alt="下载 v0.2.0 侧栏插件" src="https://img.shields.io/badge/下载_VSIX-v0.2.0-7255cc?style=for-the-badge"></a>
+  <a href="#快速上手"><img alt="快速上手" src="https://img.shields.io/badge/快速上手-282844?style=for-the-badge"></a>
+  <a href="#原生-agent-预览"><img alt="原生 Agent 预览" src="https://img.shields.io/badge/原生_Agent-开发中-406b89?style=for-the-badge"></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/pddamq/lullaby/releases/download/v0.2.0/lullaby-0.2.0.vsix"><strong>↓ 下载安眠曲 v0.2.0（VSIX）</strong></a>　·　
-  <a href="#安装与连接">安装与连接</a>　·　
-  <a href="#模型控制台">看控制台</a>　·　
-  <a href="https://github.com/pddamq/lullaby/issues">反馈问题</a>
-</p>
+**BYOK 就是 Bring Your Own Key。** 已经有 API 额度，或者本机跑着模型？把接口地址和模型 ID 填进安眠曲，就能在 Antigravity IDE 里选中代码、直接提问。
 
-![安眠曲用法示意：选中两行 JavaScript，询问为什么 Ada 被漏掉、Max 却出现了，根据回复手动改用 includes](https://raw.githubusercontent.com/pddamq/lullaby/main/docs/demo.gif)
+> **下载前先看这一行：** [v0.2.0 安装包](https://github.com/pddamq/antigravity-byok/releases/tag/v0.2.0)提供独立聊天侧栏。想让自选模型驱动反重力读文件、调工具？看[原生 Agent 预览](#原生-agent-预览)，这部分还没发布。
 
-<p align="center"><sub>12 秒用法示意 · 示例回答用于演示，代码由你确认并修改。</sub></p>
+![安眠曲侧栏用法示意：选中两行代码，问模型为什么漏掉 Ada，再手动验证修复](https://raw.githubusercontent.com/pddamq/antigravity-byok/main/docs/demo.gif)
 
-## 安装与连接
+<p align="center"><sub>12 秒看懂侧栏用法 · 右键引用只填入草稿，你决定发什么、改什么。</sub></p>
 
-1. **装插件。** [下载 VSIX](https://github.com/pddamq/lullaby/releases/download/v0.2.0/lullaby-0.2.0.vsix)，在 Antigravity IDE 按 `Ctrl + Shift + P`（macOS 用 `⌘ + ⇧ + P`），执行 `Extensions: Install from VSIX...`，选中刚下载的文件。
-2. **选模型。** 点击左侧月牙图标 → **控制台**，按下面任一路径填写。找不到图标时，在命令面板运行 `安眠曲: 打开模型控制台`。
-   - **已有 API Key**：点 OpenAI、DeepSeek 或 OpenRouter 预设，填入对应的密钥。用其他兼容服务时，选「自定义」，填写服务商提供的 Base URL，例如 `https://api.openai.com/v1`。
-   - **想在本机运行**：先启动 [Ollama](https://ollama.com/)，确保 `ollama list` 中已有模型。点 Ollama 预设，地址为 `http://127.0.0.1:11434/v1`。默认本机服务的密钥留空即可。
-3. **开始聊天。** 点 **获取列表** 选一个模型，或手填模型 ID。点击 **保存并使用 → 打开对话**。`Enter` 发送，`Shift + Enter` 换行。
+## 快速上手
 
-> 安眠曲提供独立的聊天侧边栏，不替换 Antigravity 内置 Agent、代码补全或原生模型选择器。云端调用使用你自己的服务商账户和额度。
+1. **安装。** [点击下载 VSIX](https://github.com/pddamq/antigravity-byok/releases/download/v0.2.0/lullaby-0.2.0.vsix)。在 Antigravity IDE 按 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>（macOS 用 <kbd>⌘</kbd> + <kbd>⇧</kbd> + <kbd>P</kbd>），执行 `Extensions: Install from VSIX...`，选中刚下载的文件。
+2. **打开控制台。** 点击左侧月牙图标 → **控制台**。找不到入口时，直接在命令面板搜索 `安眠曲: 打开模型控制台`。
+3. **连接模型。** 按下面任一种方式填写，点 **获取列表** 选择模型，或手填模型 ID。然后点 **保存并使用 → 打开对话**。
 
-## 试试这两行代码
+### 我有 API Key
+
+选 **OpenAI、DeepSeek 或 OpenRouter**，插件会自动填入地址。把对应密钥填到 **API Key**。如果你用的是其他兼容 OpenAI Chat Completions 的服务，选 **自定义**，填写服务商给出的 Base URL，例如 `https://api.example.com/v1`。插件会自动拼接 `/chat/completions`。
+
+### 我想用本地模型
+
+启动 [Ollama](https://ollama.com/)，在终端运行 `ollama list`。如果列表为空，先下载一个模型，例如 `ollama pull qwen2.5-coder:7b`。回到控制台选 **Ollama**，保留 `http://127.0.0.1:11434/v1`，默认本机服务的密钥留空，模型 ID 填 `ollama list` 里显示的名称。
+
+## 第一问：两行代码，两个错判
 
 ```js
 const names = ['Ada', 'Lin'];
-const has = n => !!names.indexOf(n);
+const has = name => !!names.indexOf(name);
 ```
 
-选中这两行，右键点 **安眠曲: 引用选中代码提问**。代码会先放进草稿。补上这句话，再按发送：
+选中这两行，右键点 **安眠曲: 引用选中代码提问**。在草稿里加上这句话，按 `Enter` 发送：
 
-> 为什么 `has('Ada')` 返回 `false`，`has('Max')` 反而返回 `true`？请用最小改动修好，再给我三个能覆盖边界的测试。
+> 为什么名单里的 Ada 查不到，没在名单里的 Max 反而查到了？只改一行，再给我三个能抓住这个 Bug 的测试。
 
 <details>
-<summary>先猜一下，再展开看答案</summary>
+<summary>点开对答案，看看模型有没有说对</summary>
 
-`indexOf` 返回的是位置。Ada 在第一个位置，索引 `0` 转成布尔值是 `false`；找不到 Max 时返回 `-1`，转成布尔值却是 `true`。只判断是否存在时，直接用 `includes`。
+`indexOf` 返回位置。Ada 排在第一位，索引 `0` 转成布尔值是 `false`；Max 不在名单里，返回的 `-1` 转成布尔值却是 `true`。要判断有没有，直接用 `includes`。
 
 ```js
 const names = ['Ada', 'Lin'];
-const has = n => names.includes(n);
-console.assert(has('Ada') === true);  // 第一个元素
-console.assert(has('Lin') === true);  // 其余元素
-console.assert(has('Max') === false); // 不存在
+const has = name => names.includes(name);
+console.assert(has('Ada') === true);
+console.assert(has('Lin') === true);
+console.assert(has('Max') === false);
 ```
 
 </details>
 
-## 模型控制台
+## 发送前，先看一眼模型名
 
-把常用的云端和本地模型分别保存好，之后在**聊天框底部**就能切换。切换时会清空对话上下文，上一段对话不会被带给下一个模型。
+**把鼠标悬停在聊天框底部的模型选择器上，就能看到这条消息会发往哪个地址。** 可以把云端和本地模型各存一份，随时切换。切换会清空对话历史；未发送的草稿仍在，发送前记得检查。
 
-![安眠曲模型控制台：服务商预设、接口地址、密钥、模型列表和本窗口使用统计](https://raw.githubusercontent.com/pddamq/lullaby/main/docs/console.png)
+<details>
+<summary>查看模型控制台截图和用量统计</summary>
 
-- **想知道发给了谁？** 悬停在侧边栏的模型选择框上，查看当前接口地址。选中代码只会填入草稿，不会自动发送。
-- **想知道等了多久？** 控制台显示本窗口的对话请求次数、平均首字耗时和累计 Token。仅统计服务返回的用量，`—` 表示没有上报，不代表免费。
-- **想换个思路？** 流式回复可以随时停止，也可以一键复制。停止或失败的这一轮不会加入后续上下文。
+![安眠曲模型控制台：服务商预设、接口地址、密钥、模型名称与本窗口用量](https://raw.githubusercontent.com/pddamq/antigravity-byok/main/docs/console.png)
+
+控制台统计当前窗口的请求次数、平均首字耗时和服务商返回的 Token 用量。`—` 表示没有收到用量数据，不代表免费。
+
+</details>
+
+## 原生 Agent 预览
+
+**开发中，尚未包含在 v0.2.0。** 侧栏里，你把代码发给模型；原生模式下，你可以把任务交给反重力，让它负责读文件、调工具、向你申请操作权限，模型推理由你选的接口完成。
+
+当前原型用独立的 Antigravity IDE 窗口打开同一个本地项目。安眠曲通过 [Antigravity 网关协议](https://docs.cloud.google.com/gemini/enterprise/docs/ai-developer-tools/connect-enterprise-gateway)列出你勾选的模型，按模型 ID 把请求转发给对应服务。原窗口需要保持开启，新窗口的文件改动会直接反映到同一份项目里。它不会热切换当前窗口里的 Agent。
+
+在 Windows 上，Antigravity IDE 1.107.0 已向网关请求模型目录。另一次测试中，`agy 1.5.32` 选中模型，执行了 `read_file` 并把结果回传给**模拟服务**。真实第三方 API 的完整图形界面对话仍待验证。模型需要支持流式工具调用，仅能返回聊天文本还不够。
+
+[关注版本发布](https://github.com/pddamq/antigravity-byok/releases) · [说说你想用哪个模型完成什么任务](https://github.com/pddamq/antigravity-byok/issues/new)
 
 ## 常见问题
 
 <details>
-<summary><strong>代码和密钥会去哪儿？</strong></summary>
+<summary><strong>我的代码和密钥会去哪儿？</strong></summary>
 
-每次发送时，插件把本次输入（包括你保留在草稿里的代码）和最近 12 轮成功对话发给所选接口。插件不会自动附加整个仓库。会话仅保存在内存里，新建对话、切换模型或重载窗口即可清空。
+v0.2.0 侧栏会将本次输入（包括草稿里的代码）和最近 12 轮成功对话发给所选接口，不会自动附上整个仓库。对话只保留在内存中。模型配置和密钥保存在编辑器的 `SecretStorage`，更换 Base URL 后不会沿用旧地址的密钥。
 
-配置和密钥通过编辑器的 `SecretStorage` 保存，不写进项目配置。更换 Base URL 后不会沿用原地址的密钥。使用云端模型时，数据也会按对应服务商的规则处理。
-
-</details>
-
-<details>
-<summary><strong>能用自己的接口吗？为什么获取列表成功却没法聊天？</strong></summary>
-
-安眠曲使用 OpenAI Chat Completions 协议。远程接口使用 HTTPS，本机回环地址可用 HTTP。填直达的 Base URL，不要把密钥写进 URL。
-
-- **获取列表** 调用 `GET /models`，超时 20 秒。如果服务没提供这个接口，可直接手填模型 ID。
-- **发送消息** 调用 `POST /chat/completions`，请求包含 `stream: true`，超时 180 秒。支持 SSE 文本流和标准 JSON 回复。仅提供 Responses 或 Anthropic Messages 的接口不能直接接入。
-- `401` 检查密钥；`403` 检查模型权限；`404` 检查版本路径和模型 ID；`429` 检查配额和请求频率。
+远程服务的费用和数据处理规则由服务商决定。原生 Agent 还能发送工作区上下文和工具结果。网关运行在本机，不等于模型推理也在本机。
 
 </details>
 
 <details>
-<summary><strong>用过 Orbit 0.1.0，需要重新配置吗？</strong></summary>
+<summary><strong>为什么能获取模型列表，却不能聊天？反过来呢？</strong></summary>
 
-直接安装新版即可。安眠曲沿用 `local-tools.orbit-model-chat` 扩展 ID，能读取同一编辑器配置下的旧版模型设置。
+获取列表用 `GET /models`，发送消息用 `POST /chat/completions`，并请求 `stream: true`。服务没有列表接口时，直接手填模型 ID。能看到模型名，也不代表当前密钥有调用权限。
+
+远程服务请用直达的 HTTPS 地址，本机回环地址支持 HTTP。仅提供 Responses 或 Anthropic Messages 的接口需要先适配 Chat Completions。遇到 `401` 检查密钥，`403` 检查模型权限，`404` 检查版本路径和模型 ID，`429` 检查配额和请求频率。
 
 </details>
 
 <details>
-<summary><strong>如何从源码运行测试、打包？</strong></summary>
+<summary><strong>如何从源码构建已发布的侧栏版本？</strong></summary>
 
-使用 Node.js 22，在项目根目录执行：
+准备 Git 和 Node.js 22，然后执行：
 
 ```sh
+git clone --branch v0.2.0 --depth 1 https://github.com/pddamq/antigravity-byok.git
+cd antigravity-byok
 npm ci
 npm test
 npm run package
 ```
 
-安装包生成在项目根目录。只想看界面？编译后运行 `node test/preview.cjs`，打开终端给出的本机地址。预览使用模拟数据，不读取密钥，5 分钟后自动关闭。
+VSIX 会生成在项目根目录。只想预览界面？编译后运行 `node test/preview.cjs`，打开终端显示的本机地址即可。
 
 </details>
 
 ---
 
-**你最想接入哪个模型？** [告诉我们你的使用场景](https://github.com/pddamq/lullaby/issues/new)。反馈连接问题时，请附上插件版本、服务商和错误码，记得遮住密钥和私人代码。
+**你跑通了哪个模型？** [分享服务商、模型 ID 和使用场景](https://github.com/pddamq/antigravity-byok/issues/new)，请隐去密钥、私人地址和项目代码。如果安眠曲帮你少熬了一次夜，欢迎点一颗 ⭐，让更多人找到它。
 
-如果安眠曲帮你早点收工，欢迎给项目点一颗 **Star**。晚安，明天见。🌙
+安眠曲是独立开发的第三方插件，与 Google 无隶属关系，未经 Google 背书。
