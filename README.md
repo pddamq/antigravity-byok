@@ -6,8 +6,7 @@
 <p align="center"><strong>用自己的 API，让反重力读代码、调工具、做任务。</strong></p>
 
 <p align="center">
-  <a href="#快速开始"><strong>构建原生版</strong></a> ·
-  <a href="https://github.com/pddamq/antigravity-byok/releases/download/v0.2.0/lullaby-0.2.0.vsix">下载侧栏版</a> ·
+  <a href="#快速开始"><strong>安装与启动</strong></a> ·
   <a href="#模型配置">模型配置</a> ·
   <a href="https://github.com/pddamq/antigravity-byok/issues">反馈问题</a> ·
   <a href="https://github.com/pddamq/antigravity-byok/blob/main/README.en.md">English</a>
@@ -22,22 +21,19 @@
 **安眠曲是 Antigravity IDE 的本地模型网关。** 把已有的 API Key、接口地址和模型 ID 存进控制台，就可以在新的反重力窗口里选择模型。你在原生 Agent 面板下任务，工具调用和权限确认仍由反重力处理。
 
 > [!IMPORTANT]
-> **要用原生 Agent，请从 `main` 构建 v0.3.1。** [Releases 里的 v0.2.0](https://github.com/pddamq/antigravity-byok/releases/tag/v0.2.0) 只提供独立聊天侧栏。两版在编辑器里都叫「安眠曲」。
+> **v0.4.0 只做 API 接入。** 安眠曲负责配置和转发，不提供独立对话框。请在启动后的新窗口里使用反重力原生 Agent。旧的 v0.2.0 安装包不含网关。
 
-## 一次配置，两种用法
+## 网关负责什么？
 
-- **交给 Agent 做任务。** 在控制台勾选要用的模型，启动原生窗口。新窗口打开同一份本地项目，修改会直接写到原项目中。原窗口保留原来的登录和设置。
-- **只问选中的几行。** 右键选择「安眠曲: 引用选中代码提问」。代码先进入草稿，你可以删改后再发。侧栏支持流式回复、随时停止和一键复制。
-- **把模型分工说清楚。** 多个服务商可以共用一个控制台。网关按模型 ID 转发请求，最先勾选的模型带有「辅助任务」标记。未启用的模型不会被转给其他供应商兜底。
-
-![独立侧栏用法示意：选中两行 JavaScript，追问一次错误的名单判断，再手动验证修复](https://raw.githubusercontent.com/pddamq/antigravity-byok/main/docs/demo.gif)
-<p align="center"><sub>12 秒侧栏示意 · 这里展示的是选中代码提问，不是原生 Agent 自动改文件。</sub></p>
+- **管理接口。** 每个模型可以配置独立的 Base URL 和 API Key，支持获取模型列表或手填模型 ID。
+- **按模型路由。** 启动时勾选要提供给反重力的模型。第一个勾选的模型带有「辅助任务」标记，未启用的模型不会被转给其他供应商。
+- **启动原生窗口。** 新窗口使用独立的 IDE 设置，打开同一份本地项目，修改会直接写到原项目中。原窗口保留原来的登录和设置。
 
 ## 快速开始
 
-### 1. 安装你需要的版本
+### 1. 安装网关插件
 
-**原生 Agent 版**需要 Git 和 Node.js 22。在终端运行：
+已有 `安眠曲-0.4.0.vsix` 可直接安装。如果从源码构建，请使用 Git 和 Node.js 22，在终端运行：
 
 ```sh
 git clone https://github.com/pddamq/antigravity-byok.git
@@ -46,13 +42,11 @@ npm ci
 npm run package
 ```
 
-项目根目录会生成 `安眠曲-0.3.1.vsix`。**只用独立侧栏**可以跳过构建，[直接下载 v0.2.0](https://github.com/pddamq/antigravity-byok/releases/download/v0.2.0/lullaby-0.2.0.vsix)。
-
-在 Antigravity IDE 按 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>，执行 `Extensions: Install from VSIX...`，选择安装包。点击活动栏的月牙图标 → **控制台**，也可以运行命令 `安眠曲: 打开模型控制台`。
+在 Antigravity IDE 按 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>，执行 `Extensions: Install from VSIX...`，选择安装包。点击底部状态栏的 **安眠曲**，也可以运行命令 `安眠曲: 打开模型控制台`。升级时保留原扩展 ID，已保存的模型配置可以继续使用。
 
 ### 2. 连接一个模型
 
-选择预设或填写[自定义地址](#模型配置)，输入密钥，点击 **获取列表**，选中模型后点 **保存并使用**。服务商不提供列表时，手填模型 ID 即可。
+选择预设或填写[自定义地址](#模型配置)，输入密钥，点击 **获取列表**，选中模型后点 **保存并设为默认**。服务商不提供列表时，手填模型 ID 即可。
 
 ### 3. 试一次真正的工具调用
 
@@ -70,12 +64,7 @@ npm run package
 
 **本机 Ollama**　启动 [Ollama](https://ollama.com/)，运行 `ollama list`。选择 Ollama 预设，地址保留 `http://127.0.0.1:11434/v1`，默认本机服务的密钥留空。模型 ID 必须与本机列表一致。
 
-**原生 Agent**　模型 ID 不能重复。请确认模型和服务端都支持流式 `tools` / `tool_calls`，只返回文本的模型可用于侧栏。仅提供 Responses 或 Anthropic Messages 的接口需要先适配 Chat Completions。
-
-<p align="center">
-  <img width="700" src="https://raw.githubusercontent.com/pddamq/antigravity-byok/main/docs/console.png" alt="安眠曲 v0.2.0 控制台：服务商、接口地址、密钥和模型 ID">
-  <br><sub>v0.2.0 的模型配置界面。v0.3.1 保存模型后会多出原生窗口启动区。</sub>
-</p>
+**原生 Agent**　勾选的模型 ID 不能重复。请确认模型和服务端都支持流式 `tools` / `tool_calls`。仅提供 Responses 或 Anthropic Messages 的接口需要先适配 Chat Completions。
 
 ## 一次请求经过哪里？
 
@@ -92,21 +81,21 @@ npm run package
 <details>
 <summary><strong>为什么没有「启动原生窗口」？</strong></summary>
 
-先确认已安装 v0.3.1 并保存至少一个模型。原生模式需要本机独立版 Antigravity IDE 和可信工作区。请从主窗口启动，不要从远程开发窗口或已经启动的原生子窗口再次启动。管理员设置的网关策略优先。
+请先保存至少一个模型并回到「模型管理」。需要本机独立版 Antigravity IDE 和可信工作区。请从主窗口启动，不要从远程开发窗口或已经启动的原生子窗口再次启动。管理员设置的网关策略优先。
 
 </details>
 
 <details>
 <summary><strong>模型能列出来，但请求失败怎么办？</strong></summary>
 
-控制台用 `GET /models` 获取列表，用 `POST /chat/completions` 发起推理。`401` 检查密钥，`403` 检查模型权限，`404` 检查版本路径和模型 ID，`429` 检查配额或请求频率。聊天正常但工具不工作时，先用上面的只读任务确认接口能否返回工具调用。
+控制台用 `GET /models` 获取列表。原生 Agent 发起推理时，网关转发 `POST /chat/completions`。`401` 检查密钥，`403` 检查模型权限，`404` 检查版本路径和模型 ID，`429` 检查配额或请求频率。
 
 </details>
 
 <details>
-<summary><strong>历史记录、草稿和 Token 怎么算？</strong></summary>
+<summary><strong>为什么需要保留主窗口？</strong></summary>
 
-独立侧栏每次发送当前输入和最近 12 轮成功对话。切换模型会清空历史，未发送的草稿仍保留。发送前可把鼠标悬停在模型选择器上核对目标地址。控制台的平均首字耗时和 Token 统计只覆盖独立侧栏，`—` 表示服务商没上报用量。原生 Agent 的上下文由反重力管理。
+网关运行在主窗口的扩展进程中。可以关闭控制台标签页，但退出或重载主窗口会中断转发。对话历史与工具权限由 Antigravity 管理。
 
 </details>
 

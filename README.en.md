@@ -6,8 +6,7 @@
 <p align="center"><strong>Bring your own API key. Let Antigravity handle the tools.</strong></p>
 
 <p align="center">
-  <a href="#quick-start"><strong>Build for the native Agent</strong></a> ·
-  <a href="https://github.com/pddamq/antigravity-byok/releases/download/v0.2.0/lullaby-0.2.0.vsix">Download sidebar only</a> ·
+  <a href="#quick-start"><strong>Install and launch</strong></a> ·
   <a href="#connect-a-model">Model setup</a> ·
   <a href="https://github.com/pddamq/antigravity-byok/issues">Issues</a> ·
   <a href="https://github.com/pddamq/antigravity-byok/blob/main/README.md">简体中文</a>
@@ -22,22 +21,19 @@
 **Lullaby is a local model gateway for Antigravity IDE.** Save an endpoint, API key and model ID, then choose that model in a separate Antigravity window. Your provider runs inference. Antigravity handles the conversation, tool calls and permission prompts.
 
 > [!IMPORTANT]
-> **For the native Agent, build v0.3.1 from `main`.** The [v0.2.0 release](https://github.com/pddamq/antigravity-byok/releases/tag/v0.2.0) is a standalone chat sidebar only. Both versions appear as **安眠曲** in the editor. The UI is in Chinese, so the steps below include the exact labels.
+> **v0.4.0 is a gateway only.** Lullaby manages API connections and forwards requests. Use Antigravity's native Agent in the new window for all conversations. The legacy v0.2.0 package has no gateway. The UI is in Chinese; the instructions below include the exact labels.
 
-## One model library, two ways to work
+## What the gateway does
 
-- **Give the Agent a task.** Choose which models to expose and open a native window. It uses separate IDE settings but opens the same local project. Edits affect your actual files. Your original window keeps its sign-in and settings.
-- **Ask about a selection.** Right-click **安眠曲: 引用选中代码提问** to put selected code into an editable draft. The sidebar streams replies and lets you stop or copy them.
-- **Choose where each request goes.** Save profiles for different providers. The gateway routes by model ID and marks the first model you check for auxiliary tasks. An unknown model ID produces an error instead of silently falling back to another provider.
-
-![Illustrated sidebar workflow: select JavaScript, ask about a failed name lookup, then check the suggested fix](https://raw.githubusercontent.com/pddamq/antigravity-byok/main/docs/demo.gif)
-<p align="center"><sub>12-second sidebar illustration. You apply the fix yourself; this is not a recording of native Agent edits.</sub></p>
+- **Manage providers.** Each model can use its own base URL and key. Fetch a catalog or enter a model ID manually.
+- **Route by model ID.** Select the models to expose. The first model you check handles auxiliary tasks. Unknown IDs never fall back to a different provider.
+- **Launch a native window.** The new window uses separate IDE settings but opens the same local project. Edits affect your actual files. Your original window keeps its sign-in and settings.
 
 ## Quick start
 
-### 1. Install the version you need
+### 1. Install the gateway
 
-For the **native Agent**, install Git and Node.js 22, then run:
+If you have `安眠曲-0.4.0.vsix`, install it directly. To build from source, install Git and Node.js 22, then run:
 
 ```sh
 git clone https://github.com/pddamq/antigravity-byok.git
@@ -46,13 +42,11 @@ npm ci
 npm run package
 ```
 
-The package is `安眠曲-0.3.1.vsix` in the project root. For **sidebar chat only**, skip the build and [download v0.2.0](https://github.com/pddamq/antigravity-byok/releases/download/v0.2.0/lullaby-0.2.0.vsix).
-
-In Antigravity IDE, press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>, run `Extensions: Install from VSIX...` and select the file. Click the crescent moon → **控制台** (dashboard), or run `安眠曲: 打开模型控制台` from the Command Palette.
+In Antigravity IDE, press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>, run `Extensions: Install from VSIX...` and select the file. Click **安眠曲** in the bottom status bar, or run `安眠曲: 打开模型控制台` from the Command Palette. The extension ID is unchanged so upgrades retain saved profiles.
 
 ### 2. Save a model
 
-Pick a preset or [enter a custom endpoint](#connect-a-model). Add your key, click **获取列表** (list models), select a model and click **保存并使用** (save and use). If your provider doesn't expose a catalog, type the model ID manually.
+Pick a preset or [enter a custom endpoint](#connect-a-model). Add your key, click **获取列表** (list models), select a model and click **保存并设为默认** (save as default). If your provider doesn't expose a catalog, type the model ID manually.
 
 ### 3. Verify a tool call
 
@@ -70,12 +64,7 @@ Save your work and exit the new instance when you're done. **停止网关** (sto
 
 **Local Ollama.** Start [Ollama](https://ollama.com/) and run `ollama list`. Select the Ollama preset, keep `http://127.0.0.1:11434/v1`, and enter the exact local model name. A default local installation needs no key.
 
-**Native Agent requirements.** Select distinct model IDs. Both the model and endpoint must support streaming `tools` and `tool_calls`. Text-only models can still work in the sidebar. Responses-only or Anthropic Messages-only services need a Chat Completions adapter.
-
-<p align="center">
-  <img width="700" src="https://raw.githubusercontent.com/pddamq/antigravity-byok/main/docs/console.png" alt="Lullaby v0.2.0 dashboard showing provider presets, base URL, key and model ID">
-  <br><sub>Model setup in v0.2.0. In v0.3.1, saving a model also reveals the native window controls.</sub>
-</p>
+**Native Agent requirements.** Select distinct model IDs. Both the model and endpoint must support streaming `tools` and `tool_calls`. Responses-only or Anthropic Messages-only services need a Chat Completions adapter.
 
 ## Where does a request go?
 
@@ -92,7 +81,7 @@ The gateway listens on `127.0.0.1` only. The new instance gets a temporary crede
 <details>
 <summary><strong>Why can't I find the native launch button?</strong></summary>
 
-Check that you installed v0.3.1 and saved at least one model. Use a trusted local workspace in the standalone Antigravity IDE. Launch from the original window, not a remote session or an existing gateway window. Administrator gateway settings take precedence.
+Save at least one model and return to **模型管理** (model management). Use a trusted local workspace in the standalone Antigravity IDE. Launch from the original window, not a remote session or an existing gateway window. Administrator gateway settings take precedence.
 
 </details>
 
@@ -104,9 +93,9 @@ Discovery calls `GET /models`; inference calls `POST /chat/completions`. For `40
 </details>
 
 <details>
-<summary><strong>What happens to drafts, history and usage counters?</strong></summary>
+<summary><strong>Why keep the original window open?</strong></summary>
 
-The sidebar sends your current message and up to 12 previous successful turns. Switching models clears history but keeps the unsent draft. Hover over the picker to verify the destination before sending. The dashboard's time to first text and token counters cover only sidebar chat. A dash means the provider didn't report usage. Antigravity manages the native Agent's context separately.
+The gateway runs in the original window's extension host. Closing the dashboard tab is fine, but closing or reloading the original window interrupts forwarding. Antigravity manages conversation history and tool permissions.
 
 </details>
 

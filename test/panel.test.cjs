@@ -5,7 +5,8 @@ const { readFileSync } = require('node:fs');
 const Module = require('node:module');
 
 async function setup(t, previous, shared) {
-  let provider, saved = previous;
+  let saved = previous;
+  const bar = { show() { this.visible = true; }, dispose() { this.visible = false; } };
   const commands = {};
   const outbound = [];
   const calls = [];
@@ -35,6 +36,7 @@ async function setup(t, previous, shared) {
     workspace: { isTrusted: true, workspaceFolders: [] },
     env: { appRoot: 'C:/test-app/resources/app' },
     ViewColumn: { Active: 1 },
+    StatusBarAlignment: { Right: 2 },
     Uri: { joinPath: (base, child) => base + '/' + child },
     commands: {
       registerCommand: (name, fn) => { commands[name] = fn; },
@@ -43,11 +45,7 @@ async function setup(t, previous, shared) {
     window: {
       createWebviewPanel: () => dashboard,
       showInformationMessage: async () => '启动原生窗口',
-      registerWebviewViewProvider: (_, value) => { provider = value; },
-      activeTextEditor: {
-        selection: { isEmpty: false },
-        document: { languageId: 'js', getText: () => 'let n = 2;' }
-      }
+      createStatusBarItem: () => bar
     }
   };
   const load = Module._load;
@@ -61,20 +59,17 @@ async function setup(t, previous, shared) {
   const { activate } = require('../out/extension');
   t.mock.method(global, 'fetch', async (url, init) => {
     calls.push({ url, init });
-    if (url.endsWith('/models')) return Response.json({ data: [{ id: 'alpha' }] });
-    return new Response('data: {"choices":[{"delta":{"content":"<b>你好</b>"}}]}\n\ndata: {"usage":{"total_tokens":12}}\n\ndata: [DONE]\n\n');
+    assert.ok(url.endsWith('/models'));
+    return Response.json({ data: [{ id: 'alpha' }] });
   });
   await activate({
     extensionUri: 'file:///extension', subscriptions: [], globalStorageUri: { fsPath: 'C:/test-storage' },
     secrets: shared || { get: async () => JSON.stringify(saved), store: async (_, data) => { saved = JSON.parse(data); } }
   });
-  const sidebar = view('panel');
-  provider.resolveWebviewView(sidebar);
-  const el = sidebar.mount();
-  el('config').click();
+  commands[bar.command]();
   const dash = dashboard.mount();
   const flush = () => Promise.all(pending.splice(0));
-  return { el, dash, flush, outbound, calls, commands, vscode, saved: () => saved };
+  return { bar, dash, flush, outbound, calls, commands, vscode, saved: () => saved };
 }
 
 test('native launch uses selected IDs, separate IDE data and temporary credentials; stop releases gateway',
@@ -170,7 +165,21 @@ test('a stopped session cannot overwrite the status of a new session',
     assert.match(dash('nativeStatus').textContent, /已向原生窗口返回模型列表/);
   });
 
-test('two windows save independently and stale profiles cannot send after another window deletes them', async t => {
+test('only gateway commands and dashboard are registered; no chat input or message state', async t => {
+  const { dash, bar, commands, calls, outbound } = await setup(t);
+  const { contributes } = require('../package.json');
+  assert.deepEqual(Object.keys(commands).sort(), ['orbit.dashboard', 'orbit.nativeStart', 'orbit.nativeStop']);
+  assert.deepEqual(contributes.commands.map(c => c.command).sort(), Object.keys(commands).sort());
+  assert.equal(contributes.views, undefined);
+  assert.equal(contributes.menus, undefined);
+  assert.ok(bar.visible);
+  assert.equal(bar.command, 'orbit.dashboard');
+  assert.equal(dash('settings').ownerDocument.querySelector('textarea, #chat, #toChat, #composer, #usage'), null);
+  assert.ok(outbound.every(({ data }) => !data || (!Object.hasOwn(data, 'messages') && !Object.hasOwn(data, 'stats'))));
+  assert.equal(calls.length, 0);
+});
+
+test('two windows merge edits and block catalog requests for deleted profiles', async t => {
   let value;
   const shared = { get: async () => value, store: async (_, next) => { value = next; } };
   const a = await setup(t, undefined, shared);
@@ -185,31 +194,15 @@ test('two windows save independently and stale profiles cannot send after anothe
   const remove = b.dash('cards').querySelector('.remove');
   remove.click(); remove.click();
   await b.flush();
-  a.el('question').value = 'draft';
-  a.el('send').click();
+  a.dash('cards').querySelector('button').click();
+  a.dash('fetch').click();
   await a.flush();
   assert.equal(b.calls.length + a.calls.length, 0);
-  assert.equal(a.el('question').value, 'draft');
-  assert.match(a.el('status').textContent, /已刷新配置/);
+  assert.match(a.dash('status').textContent, /已刷新配置/);
 });
 
-test('truncated text is not counted or sent in the next turn', async t => {
-  const { el, dash, flush, calls } = await setup(t, { base: 'https://example.org/v1', model: 'demo', key: '' });
-  global.fetch.mock.mockImplementationOnce(async () => new Response('data: {"choices":[{"delta":{"content":"partial"}}]}\n\n'));
-  el('question').value = 'first';
-  el('send').click();
-  await flush();
-  assert.match(el('status').textContent, /提前中断/);
-  assert.equal(dash('completed').textContent, '0');
-  assert.equal(el('question').value, 'first');
-  el('question').value = 'next';
-  el('send').click();
-  await flush();
-  assert.deepEqual(JSON.parse(calls[0].init.body).messages, [{ role: 'user', content: 'next' }]);
-});
-
-test('dashboard and sidebar: configure, select, stream and show real usage', async t => {
-  const { el, dash, flush, outbound, calls, commands, saved } = await setup(t);
+test('save, list and change default without sending any inference request', async t => {
+  const { dash, flush, outbound, calls, saved } = await setup(t);
   assert.equal(dash('settings').hidden, false);
   dash('openai').click();
   dash('key').value = 'dummy-secret';
@@ -220,58 +213,45 @@ test('dashboard and sidebar: configure, select, stream and show real usage', asy
   await flush();
   assert.equal(saved().entries[0].key, 'dummy-secret');
   assert.equal(dash('key').value, '');
-  assert.equal(el('chat').hidden, false);
-  await commands['orbit.askSelection']();
-  assert.match(el('question').value, /let n = 2/);
-  assert.equal(calls.length, 1);
-  el('send').click();
-  await flush();
-  assert.match(el('log').textContent, /<b>你好<\/b>/);
-  assert.equal(el('log').querySelector('b'), null);
-  el('question').value = '继续';
-  el('send').click();
-  await flush();
-  assert.equal(JSON.parse(calls[2].init.body).messages.length, 3);
-  assert.equal(dash('tokens').textContent, '24');
-  assert.equal(dash('requests').textContent, '2');
+  assert.equal(dash('native').hidden, false);
   dash('add').click();
+  assert.equal(dash('native').hidden, true);
   dash('ollama').click();
   dash('model').value = 'local';
   dash('save').click();
   await flush();
-  assert.equal(el('log').textContent, '');
   assert.equal(saved().entries[1].key, '');
-  assert.equal(el('switcher').options.length, 2);
-  el('switcher').selectedIndex = 0;
-  el('switcher').onchange();
+  assert.equal(dash('nativeList').querySelector('input:checked').value, saved().entries[1].id);
+  dash('cards').querySelector('button.primary').click();
   await flush();
   assert.equal(saved().active, saved().entries[0].id);
+  assert.equal(dash('nativeList').querySelector('input:checked').value, saved().active);
   assert.equal(dash('cards').querySelector('.selected strong').textContent, 'alpha');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.openai.com/v1/models');
   assert.ok(!JSON.stringify(outbound).includes('dummy-secret'));
 });
 
-test('legacy configuration works before first save, and deleting last entry clears storage', async t => {
+test('legacy configuration can still list models and deleting the last entry clears storage', async t => {
   const previous = { base: 'https://example.org/v1', model: 'legacy', key: 'legacy-key' };
-  const { el, dash, saved, flush, calls, outbound } = await setup(t, previous);
-  assert.equal(el('switcher').options[0].text, previous.model);
-  assert.equal(dash('settings').hidden, true);
-  el('question').value = 'hello';
-  el('send').click();
+  const { dash, saved, flush, calls, outbound } = await setup(t, previous);
+  assert.equal(dash('cards').querySelector('strong').textContent, previous.model);
+  dash('cards').querySelector('button').click();
+  dash('fetch').click();
   await flush();
   assert.equal(calls[0].init.headers.Authorization, 'Bearer legacy-key');
-  dash('cards').querySelector('button').click();
   dash('model').value = 'renamed';
   dash('save').click();
   await flush();
   assert.equal(saved().entries[0].key, previous.key);
-  assert.equal(el('switcher').options[0].text, 'renamed');
+  assert.equal(dash('cards').querySelector('strong').textContent, 'renamed');
   const remove = dash('cards').querySelector('.remove');
   remove.click();
   assert.equal(saved().entries.length, 1);
   remove.click();
   await flush();
   assert.deepEqual(saved().entries, []);
-  assert.equal(el('send').disabled, true);
+  assert.equal(dash('native').hidden, true);
   assert.equal(dash('settings').hidden, false);
   assert.ok(!JSON.stringify(outbound).includes(previous.key));
 });

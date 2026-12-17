@@ -19,7 +19,7 @@ function fail(res: http.ServerResponse, status: number, message: string) {
 }
 
 // Each IDE instance sees an immutable set of models. Never route an unknown ID
-// to a different provider, even if the active sidebar profile has changed.
+// to a different provider, even if the default profile changes.
 export async function startGateway(profiles: Profile[], notify: (event: Traffic, status?: number) => void = () => {}) {
   const routes = new Map<string, Profile>();
   for (const p of profiles) {

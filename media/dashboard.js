@@ -9,7 +9,7 @@ let selected = new Set();
 
 function renderNative() {
   const locked = native.running || native.starting;
-  $('native').hidden = profiles.length === 0;
+  $('native').hidden = !profiles.length || (!locked && (!$('settings').hidden || $('library').hidden));
   $('nativeBadge').hidden = !native.running;
   $('nativeStart').hidden = locked;
   $('nativeStop').hidden = !locked;
@@ -26,10 +26,10 @@ function renderNative() {
   $('key').disabled = !!busy || locked || $('forget').checked;
 }
 
-function nativeList(preserve = false) {
+function nativeList() {
   $('nativeList').replaceChildren();
   if (native.running) selected = new Set(native.ids);
-  else if (!preserve) selected = new Set(active ? [active] : []);
+  else selected = new Set(active ? [active] : []);
   const ordered = [...profiles].sort((a, b) => Number(b.id === active) - Number(a.id === active));
   for (const item of ordered) {
     const label = node('label', '');
@@ -62,10 +62,10 @@ for (const tab of document.querySelectorAll('[data-page]')) {
       button.setAttribute('aria-current', button === tab ? 'page' : 'false');
       $(button.dataset.page).hidden = button !== tab;
     }
+    renderNative();
     status();
   };
 }
-$('toChat').onclick = () => post('chat');
 
 function keyHint() {
   const reuse = editing?.hasKey && $('base').value.trim() === editing.base;
@@ -89,6 +89,7 @@ function showForm(show, entry) {
   $('key').value = '';
   $('forget').checked = false;
   keyHint();
+  renderNative();
   status();
 }
 
@@ -146,32 +147,21 @@ function showCards() {
       remove.dataset.confirm = '1';
       setTimeout(() => { remove.textContent = '删除'; delete remove.dataset.confirm; }, 3500);
     };
-    const use = node(selected ? 'span' : 'button', selected ? '使用中' : '切换', selected ? 'active' : 'primary');
+    const use = node(selected ? 'span' : 'button', selected ? '默认模型' : '设为默认', selected ? 'active' : 'primary');
     if (!selected) use.onclick = () => post('select', { id: entry.id });
     row.append(node('div', entry.model.slice(0, 1).toUpperCase(), 'avatar'), name, edit, remove, use);
     $('cards').append(row);
   }
 }
 
-function stats(data) {
-  $('count').textContent = profiles.length;
-  $('requests').textContent = data.requests;
-  $('tokens').textContent = data.reports ? data.tokens.toLocaleString() : '—';
-  $('latency').textContent = data.completed ? Math.round(data.firstMs / data.completed) + ' ms' : '—';
-  $('completed').textContent = data.completed;
-  $('reports').textContent = data.reports;
-}
-
 window.addEventListener('message', ({ data: { type, data } }) => {
   switch (type) {
     case 'state': {
-      const keepForm = busy === 'select' && !$('settings').hidden;
       profiles = data.profiles;
       active = data.active;
-      stats(data.stats);
       showCards();
-      if (!keepForm) showForm(!profiles.length);
-      nativeList(busy === 'select' && [...selected].every(id => profiles.some(p => p.id === id)));
+      showForm(!profiles.length);
+      nativeList();
       if (busy === 'save') status('已保存，点击「启动原生窗口」接入 Antigravity。');
       break;
     }
@@ -182,7 +172,6 @@ window.addEventListener('message', ({ data: { type, data } }) => {
       else renderNative();
       break;
     }
-    case 'stats': stats(data); break;
     case 'busy':
       busy = data;
       renderNative();

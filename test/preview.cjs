@@ -10,17 +10,15 @@ const { render } = require('../out/render');
 Module._load = load;
 const web = { cspSource: "'self'", asWebviewUri: uri => uri };
 const mock = `<script nonce="preview">const acquireVsCodeApi = () => ({ postMessage({type}) {
-  if(type === 'ready') window.postMessage({type:'state',data:{profiles:[],messages:[],stats:{requests:0,completed:0,reports:0}}},location.origin);
-  else if(type === 'chat') location.href='/chat';
-  else if(type === 'dashboard') location.href='/';
+  if(type === 'ready') window.postMessage({type:'state',data:{profiles:[]}},location.origin);
   else window.postMessage({type:'error',data:'仅预览界面，请在插件内操作。'},location.origin);
 } });</script>`;
 const serve = http.createServer((req, res) => {
-  if (req.url === '/' || req.url === '/chat') {
+  if (req.url === '/') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    return res.end(render(web, '/media', 'preview', req.url === '/').replace('<script nonce=', mock + '<script nonce='));
+    return res.end(render(web, '/media', 'preview').replace('<script nonce=', mock + '<script nonce='));
   }
-  if (/^\/media\/(panel\.css|panel\.js|dashboard\.js|moon\.svg|night\.svg)$/.test(req.url)) {
+  if (/^\/media\/(panel\.css|dashboard\.js|moon\.svg|night\.svg)$/.test(req.url)) {
     const types = { js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
     res.setHeader('Content-Type', types[req.url.split('.').pop()]);
     return res.end(readFileSync(__dirname + '/..' + req.url));
